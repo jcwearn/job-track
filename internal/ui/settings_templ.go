@@ -51,97 +51,125 @@ func Settings(d SettingsData) templ.Component {
 				return templ_7745c5c3_Err
 			}
 			if d.Saved {
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 2, "<div class=\"flash ok\">Saved.</div>")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 2, "<div class=\"flash ok\">Saved. ")
+				if templ_7745c5c3_Err != nil {
+					return templ_7745c5c3_Err
+				}
+				if d.Regraded != "" && d.Regraded != "0" {
+					var templ_7745c5c3_Var3 string
+					templ_7745c5c3_Var3, templ_7745c5c3_Err = templ.JoinStringErrs(" Regraded " + d.Regraded + " leads.")
+					if templ_7745c5c3_Err != nil {
+						return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/ui/settings.templ`, Line: 20, Col: 44}
+					}
+					_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var3))
+					if templ_7745c5c3_Err != nil {
+						return templ_7745c5c3_Err
+					}
+				}
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 3, "</div>")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 3, " <form method=\"post\" action=\"/settings\" class=\"panel\" style=\"max-width:760px\"><div class=\"grid-2\"><div class=\"field\"><label for=\"comp_floor\">Base salary floor</label> <input type=\"number\" id=\"comp_floor\" name=\"comp_floor\" value=\"")
-			if templ_7745c5c3_Err != nil {
-				return templ_7745c5c3_Err
-			}
-			var templ_7745c5c3_Var3 string
-			templ_7745c5c3_Var3, templ_7745c5c3_Err = templ.ResolveAttributeValue(intValue(d.Criteria.CompFloor))
-			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/ui/settings.templ`, Line: 28, Col: 44}
-			}
-			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var3)
-			if templ_7745c5c3_Err != nil {
-				return templ_7745c5c3_Err
-			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 4, "\" min=\"0\" step=\"1000\" placeholder=\"empty applies no floor\" data-autofocus><p class=\"hint\">Scored on the top of a posted band. A lead with no stated band always passes.</p></div><div class=\"field\"><label for=\"currency\">Currency</label> <input type=\"text\" id=\"currency\" name=\"currency\" value=\"")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 4, " <form method=\"post\" action=\"/settings\" class=\"panel\" style=\"max-width:760px\"><div class=\"grid-2\"><div class=\"field\"><label for=\"comp_floor\">Base salary floor</label> <input type=\"number\" id=\"comp_floor\" name=\"comp_floor\" value=\"")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 			var templ_7745c5c3_Var4 string
-			templ_7745c5c3_Var4, templ_7745c5c3_Err = templ.ResolveAttributeValue(d.Criteria.Currency)
+			templ_7745c5c3_Var4, templ_7745c5c3_Err = templ.ResolveAttributeValue(intValue(d.Criteria.CompFloor))
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/ui/settings.templ`, Line: 38, Col: 81}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/ui/settings.templ`, Line: 33, Col: 44}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var4)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 5, "\" maxlength=\"3\" placeholder=\"USD\"></div></div><div class=\"field\"><label for=\"preferred_cities\">Preferred cities</label> <input type=\"text\" id=\"preferred_cities\" name=\"preferred_cities\" value=\"")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 5, "\" min=\"0\" step=\"1000\" placeholder=\"empty applies no floor\" data-autofocus><p class=\"hint\">Scored on the top of a posted band. A lead with no stated band always passes.</p></div><div class=\"field\"><label for=\"currency\">Currency</label> <input type=\"text\" id=\"currency\" name=\"currency\" value=\"")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 			var templ_7745c5c3_Var5 string
-			templ_7745c5c3_Var5, templ_7745c5c3_Err = templ.ResolveAttributeValue(stackValue(d.Criteria.PreferredCities))
+			templ_7745c5c3_Var5, templ_7745c5c3_Err = templ.ResolveAttributeValue(d.Criteria.Currency)
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/ui/settings.templ`, Line: 48, Col: 51}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/ui/settings.templ`, Line: 43, Col: 81}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var5)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 6, "\" placeholder=\"Berlin, Lisbon\"><p class=\"hint\">Comma separated. Matched as substrings, so a city name is enough.</p></div><div class=\"field\"><label style=\"font-weight:500;display:flex;gap:0.4rem;align-items:center\"><input type=\"checkbox\" name=\"remote_ok\" value=\"1\"")
-			if templ_7745c5c3_Err != nil {
-				return templ_7745c5c3_Err
-			}
-			if d.Criteria.RemoteOK {
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 7, " checked")
-				if templ_7745c5c3_Err != nil {
-					return templ_7745c5c3_Err
-				}
-			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 8, " style=\"width:auto\"> Fully remote roles are acceptable</label> <label style=\"font-weight:500;display:flex;gap:0.4rem;align-items:center;margin-top:0.4rem\"><input type=\"checkbox\" name=\"exclude_distant_onsite\" value=\"1\"")
-			if templ_7745c5c3_Err != nil {
-				return templ_7745c5c3_Err
-			}
-			if d.Criteria.ExcludeDistantOnsite {
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 9, " checked")
-				if templ_7745c5c3_Err != nil {
-					return templ_7745c5c3_Err
-				}
-			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 10, " style=\"width:auto\"> Rule out onsite and hybrid roles outside those cities</label><p class=\"hint\">A role with no city stated is never ruled out on its location.</p></div><div class=\"field\"><label for=\"exclude_titles\">Exclude titles containing</label> <input type=\"text\" id=\"exclude_titles\" name=\"exclude_titles\" value=\"")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 6, "\" maxlength=\"3\" placeholder=\"USD\"></div></div><div class=\"field\"><label for=\"preferred_cities\">Preferred cities</label> <input type=\"text\" id=\"preferred_cities\" name=\"preferred_cities\" value=\"")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 			var templ_7745c5c3_Var6 string
-			templ_7745c5c3_Var6, templ_7745c5c3_Err = templ.ResolveAttributeValue(stackValue(d.Criteria.ExcludeTitles))
+			templ_7745c5c3_Var6, templ_7745c5c3_Err = templ.ResolveAttributeValue(stackValue(d.Criteria.PreferredCities))
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/ui/settings.templ`, Line: 72, Col: 49}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/ui/settings.templ`, Line: 53, Col: 51}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var6)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 11, "\" placeholder=\"Lead, Manager, Director, VP\"><p class=\"hint\">Case-insensitive substrings. \"Lead\" also catches \"Team Lead\" and \"Lead Engineer\".</p></div><div class=\"field\"><label for=\"preferred_stack\">Preferred stack</label> <input type=\"text\" id=\"preferred_stack\" name=\"preferred_stack\" value=\"")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 7, "\" placeholder=\"Berlin, Lisbon\"><p class=\"hint\">Comma separated. Matched as substrings, so a city name is enough.</p></div><div class=\"field\"><label style=\"font-weight:500;display:flex;gap:0.4rem;align-items:center\"><input type=\"checkbox\" name=\"remote_ok\" value=\"1\"")
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			if d.Criteria.RemoteOK {
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 8, " checked")
+				if templ_7745c5c3_Err != nil {
+					return templ_7745c5c3_Err
+				}
+			}
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 9, " style=\"width:auto\"> Fully remote roles are acceptable</label> <label style=\"font-weight:500;display:flex;gap:0.4rem;align-items:center;margin-top:0.4rem\"><input type=\"checkbox\" name=\"exclude_distant_onsite\" value=\"1\"")
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			if d.Criteria.ExcludeDistantOnsite {
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 10, " checked")
+				if templ_7745c5c3_Err != nil {
+					return templ_7745c5c3_Err
+				}
+			}
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 11, " style=\"width:auto\"> Rule out onsite and hybrid roles outside those cities</label><p class=\"hint\">A role with no city stated is never ruled out on its location.</p></div><div class=\"field\"><label for=\"exclude_titles\">Exclude titles containing</label> <input type=\"text\" id=\"exclude_titles\" name=\"exclude_titles\" value=\"")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 			var templ_7745c5c3_Var7 string
-			templ_7745c5c3_Var7, templ_7745c5c3_Err = templ.ResolveAttributeValue(stackValue(d.Criteria.PreferredStack))
+			templ_7745c5c3_Var7, templ_7745c5c3_Err = templ.ResolveAttributeValue(stackValue(d.Criteria.ExcludeTitles))
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/ui/settings.templ`, Line: 84, Col: 50}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/ui/settings.templ`, Line: 77, Col: 49}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var7)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 12, "\" placeholder=\"Go, Kubernetes\"><p class=\"hint\">Worth a bonus, not a requirement.</p></div><div class=\"actions\"><button type=\"submit\" class=\"primary\">Save</button></div></form>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 12, "\" placeholder=\"Lead, Manager, Director, VP\"><p class=\"hint\">Case-insensitive substrings. \"Lead\" also catches \"Team Lead\" and \"Lead Engineer\".</p></div><div class=\"field\"><label for=\"preferred_companies\">Preferred companies</label> <input type=\"text\" id=\"preferred_companies\" name=\"preferred_companies\" value=\"")
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			var templ_7745c5c3_Var8 string
+			templ_7745c5c3_Var8, templ_7745c5c3_Err = templ.ResolveAttributeValue(stackValue(d.Criteria.PreferredCompanies))
+			if templ_7745c5c3_Err != nil {
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/ui/settings.templ`, Line: 89, Col: 54}
+			}
+			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var8)
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 13, "\" placeholder=\"a former employer, somewhere you can get a referral\"><p class=\"hint\">The only criterion about you rather than the role. Worth more than anything a posting states, because it stands for a way in.</p></div><div class=\"field\"><label for=\"preferred_stack\">Preferred stack</label> <input type=\"text\" id=\"preferred_stack\" name=\"preferred_stack\" value=\"")
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			var templ_7745c5c3_Var9 string
+			templ_7745c5c3_Var9, templ_7745c5c3_Err = templ.ResolveAttributeValue(stackValue(d.Criteria.PreferredStack))
+			if templ_7745c5c3_Err != nil {
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/ui/settings.templ`, Line: 104, Col: 50}
+			}
+			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var9)
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 14, "\" placeholder=\"Go, Kubernetes\"><p class=\"hint\">Worth a bonus, not a requirement.</p></div><div class=\"actions\"><button type=\"submit\" class=\"primary\">Save</button> <button type=\"button\" hx-post=\"/settings/rescore\" hx-target=\"body\" hx-swap=\"outerHTML\" title=\"Regrade every lead against these criteria\">Regrade all</button></div><p class=\"hint\">Saving regrades every lead automatically. \"Regrade all\" is for after an import.</p></form>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}

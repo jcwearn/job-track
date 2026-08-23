@@ -15,9 +15,12 @@ to before their sequence closed.
   company, role, notes and tech stack. Every view is a URL.
 - **Lead page** — the facts, an append-only timeline of what actually happened,
   and the tasks hanging off it.
-- **Criteria** — a comp floor, preferred cities, title exclusions and a
-  preferred stack, edited in the UI and stored in the database. Nothing personal
-  is compiled into the binary or committed to a manifest.
+- **Criteria** — a comp floor, preferred cities and companies, title exclusions
+  and a preferred stack, edited in the UI and stored in the database. Nothing
+  personal is compiled into the binary or committed to a manifest.
+- **Grading** — every lead scored against those criteria, on the way in and
+  again whenever the criteria change. Each grade carries the reasons that
+  produced it.
 - **Config file** — declare criteria and import a backlog of leads from one
   JSON file, so a setup can be reproduced rather than retyped. Applying it
   again is safe. See [`config.example.json`](config.example.json).
@@ -137,6 +140,34 @@ created.
 
 A lead whose company had to be guessed is flagged `needs_review` rather than
 presented as fact.
+
+### Grading
+
+Leads are graded on the way in and regraded whenever the criteria are saved.
+Two rules shape the rubric more than the arithmetic does:
+
+**Silence is not evidence.** Most recruiter mail states no salary, no location
+and no stack. An unstated band neither helps nor hurts; only a stated one below
+the floor costs anything. A rubric that reads silence as a negative rules out
+most of an inbox on a fact nobody asserted.
+
+**Every grade explains itself.** A letter you cannot interrogate is one you stop
+trusting the first time it disagrees with you — and then the board is sorted on
+a basis nobody checked. The reasons are stored beside the grade and shown on the
+lead.
+
+Exclusions are separate from low scores: a Lead-titled role is not a weak match,
+it is the wrong job, so it short-circuits everything else. A req written as an
+alternation — "Senior / Lead / Principal Software Engineer" — is one req open at
+three levels and is kept, because excluding it loses an opportunity rather than
+filtering a wrong one.
+
+`preferred_companies` is the only criterion about you rather than the role. It
+is worth more than anything a posting states, because the strongest signal in a
+search is usually not written in the mail: a former employer, a team you know,
+somewhere a referral is available. Those arrive as bare job-alert listings with
+no salary and no detail, and without it they score like every other bare
+listing.
 
 ## Deploying
 

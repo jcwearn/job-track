@@ -20,6 +20,10 @@
       "Go",
       "Kubernetes",
       "Postgres"
+    ],
+    "preferred_companies": [
+      "Northwind",
+      "Meridian Media"
     ]
   },
   "leads": [

@@ -66,6 +66,7 @@ func (s *Server) Routes() http.Handler {
 
 	mux.HandleFunc("GET /settings", s.handleSettings)
 	mux.HandleFunc("POST /settings", s.handleSettingsSave)
+	mux.HandleFunc("POST /settings/rescore", s.handleRescore)
 
 	mux.HandleFunc("POST /tasks", s.handleTaskCreate)
 	mux.HandleFunc("POST /tasks/{id}/done", s.handleTaskDone)

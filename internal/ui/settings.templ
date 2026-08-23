@@ -14,7 +14,12 @@ templ Settings(d SettingsData) {
 		</p>
 
 		if d.Saved {
-			<div class="flash ok">Saved.</div>
+			<div class="flash ok">
+				Saved.
+				if d.Regraded != "" && d.Regraded != "0" {
+					{ " Regraded " + d.Regraded + " leads." }
+				}
+			</div>
 		}
 
 		<form method="post" action="/settings" class="panel" style="max-width:760px">
@@ -76,6 +81,21 @@ templ Settings(d SettingsData) {
 			</div>
 
 			<div class="field">
+				<label for="preferred_companies">Preferred companies</label>
+				<input
+					type="text"
+					id="preferred_companies"
+					name="preferred_companies"
+					value={ stackValue(d.Criteria.PreferredCompanies) }
+					placeholder="a former employer, somewhere you can get a referral"
+				/>
+				<p class="hint">
+					The only criterion about you rather than the role. Worth more than anything a
+					posting states, because it stands for a way in.
+				</p>
+			</div>
+
+			<div class="field">
 				<label for="preferred_stack">Preferred stack</label>
 				<input
 					type="text"
@@ -89,7 +109,15 @@ templ Settings(d SettingsData) {
 
 			<div class="actions">
 				<button type="submit" class="primary">Save</button>
+				<button
+					type="button"
+					hx-post="/settings/rescore"
+					hx-target="body"
+					hx-swap="outerHTML"
+					title="Regrade every lead against these criteria"
+				>Regrade all</button>
 			</div>
+			<p class="hint">Saving regrades every lead automatically. "Regrade all" is for after an import.</p>
 		</form>
 	}
 }

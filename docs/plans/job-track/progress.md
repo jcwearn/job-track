@@ -6,7 +6,7 @@
 |-------|--------|---------|-------|
 | 1. Core tracker | Complete | 2026-08-23 | Board, leads, timeline, tasks, criteria, config importer |
 | 2. Gmail ingestion | In Progress | 2026-08-23 | Parser, dedupe and `-ingest` done and proven on a real corpus. The Gmail fetch itself needs an OAuth client. |
-| 3. Scoring | Not Started | — | Reads `track.Criteria`; the domain helpers are already written and tested |
+| 3. Scoring | Complete | 2026-08-23 | `internal/score`, graded on ingest and regraded when criteria change |
 | 4. Draft-and-approve | Not Started | — | — |
 
 ## Handoff Notes

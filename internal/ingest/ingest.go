@@ -7,6 +7,7 @@ import (
 	"io"
 	"log/slog"
 
+	"github.com/jcwearn/job-track/internal/score"
 	"github.com/jcwearn/job-track/internal/store"
 	"github.com/jcwearn/job-track/internal/track"
 )
@@ -131,6 +132,18 @@ func (in *Ingester) record(ctx context.Context, c Candidate, msg store.EmailMess
 	lead := c.Lead
 	lead.ExternalID = externalID
 	lead.NeedsReview = c.NeedsReview
+
+	// Graded on the way in, so a lead is never sitting on the board without
+	// one. The criteria are read per message rather than cached, because a
+	// long ingest can straddle someone editing them and the newer answer is
+	// the better one.
+	if criteria, err := in.store.Criteria(ctx); err == nil {
+		res := score.Grade(lead, criteria)
+		lead.Grade = res.Grade
+		lead.GradeReasons = res.Reasons
+	} else {
+		in.log.Warn("could not read criteria; leaving the lead ungraded", "error", err)
+	}
 
 	if c.Contact != nil && c.Contact.Name != "" {
 		contact, err := in.store.UpsertContact(ctx, *c.Contact)

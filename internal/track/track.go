@@ -9,10 +9,14 @@
 package track
 
 import (
+	"regexp"
 	"slices"
 	"strings"
 	"time"
 )
+
+// reParenGroup matches a parenthetical aside in a job title.
+var reParenGroup = regexp.MustCompile(`\([^)]*\)`)
 
 // Status is a lead's position in the pipeline.
 type Status string
@@ -390,6 +394,11 @@ type Criteria struct {
 	ExcludeTitles []string
 	// PreferredStack are languages and technologies worth a bonus.
 	PreferredStack []string
+	// PreferredCompanies are places worth a bonus whatever the posting says --
+	// a former employer, somewhere a referral is available. This is the only
+	// criterion about the searcher rather than the role, and it exists because
+	// the strongest signal in a search is usually not written in the mail.
+	PreferredCompanies []string
 
 	UpdatedAt time.Time
 }
@@ -397,10 +406,32 @@ type Criteria struct {
 // TitleExcluded reports whether a role title matches any exclusion.
 //
 // Substring rather than word matching, because the titles worth ruling out
-// appear in forms a word list would miss -- "Engineering Manager", "Team
-// Lead", "Lead Software Engineer" -- and the cost of a false positive is one
-// lead you can reinstate by hand.
+// appear in forms a word list would miss: "Engineering Manager", "Team Lead",
+// "Lead Software Engineer".
+//
+// The exception is a posting written as an alternation -- "Senior / Lead /
+// Principal Software Engineer" is one req open at three levels, and one of
+// them is the level being looked for. Excluding it loses a real opportunity
+// rather than filtering a wrong one, so a title whose alternatives are not all
+// excluded is kept.
 func (c Criteria) TitleExcluded(title string) bool {
+	if len(c.ExcludeTitles) == 0 || strings.TrimSpace(title) == "" {
+		return false
+	}
+
+	if alts := splitAlternation(title); len(alts) > 1 {
+		for _, alt := range alts {
+			if !c.matchesExclusion(alt) {
+				return false
+			}
+		}
+		return true
+	}
+
+	return c.matchesExclusion(title)
+}
+
+func (c Criteria) matchesExclusion(title string) bool {
 	lower := strings.ToLower(title)
 	for _, ex := range c.ExcludeTitles {
 		if ex = strings.ToLower(strings.TrimSpace(ex)); ex != "" && strings.Contains(lower, ex) {
@@ -408,6 +439,53 @@ func (c Criteria) TitleExcluded(title string) bool {
 		}
 	}
 	return false
+}
+
+// splitAlternation expands "Senior / Lead / Principal Software Engineer" into
+// the three titles it stands for.
+//
+// The trailing noun phrase belongs to every alternative -- the last segment
+// carries it, and the earlier ones are bare levels -- so it is appended to
+// each. A title with no slash, or one whose segments are long enough to be
+// whole titles in their own right, is returned unchanged.
+func splitAlternation(title string) []string {
+	// Parenthetical groups are stripped first: "(Infrastructure/Platform)" is
+	// a slash that has nothing to do with seniority, and splitting on it turns
+	// a three-level alternation into fragments that parse as neither.
+	bare := strings.TrimSpace(reParenGroup.ReplaceAllString(title, " "))
+	if !strings.Contains(bare, "/") {
+		return []string{title}
+	}
+
+	parts := strings.Split(bare, "/")
+	last := strings.TrimSpace(parts[len(parts)-1])
+
+	// The tail has to look like "<Level> <Role>" for the earlier bare levels
+	// to borrow from. Without it this is a slash used for something else, like
+	// "Backend/Full Stack".
+	words := strings.Fields(last)
+	if len(words) < 2 {
+		return []string{title}
+	}
+	suffix := strings.Join(words[1:], " ")
+
+	out := make([]string, 0, len(parts))
+	for i, p := range parts {
+		p = strings.TrimSpace(p)
+		if p == "" {
+			continue
+		}
+		if i == len(parts)-1 {
+			out = append(out, p)
+			continue
+		}
+		// A segment that is already several words is its own title.
+		if len(strings.Fields(p)) > 2 {
+			return []string{title}
+		}
+		out = append(out, p+" "+suffix)
+	}
+	return out
 }
 
 // MeetsCompFloor reports whether a lead clears the floor, scoring on the top of
@@ -428,6 +506,25 @@ func (c Criteria) MeetsCompFloor(l Lead) bool {
 		return true
 	}
 	return *top >= *c.CompFloor
+}
+
+// CompanyPreferred reports whether a company is one worth a bonus.
+//
+// Substring, case-insensitive, in both directions -- ingestion writes
+// "Meridian Media" where the list says "Meridian", and a saved search writes
+// "CNN Worldwide" where the list says "CNN".
+func (c Criteria) CompanyPreferred(company string) bool {
+	lower := strings.ToLower(strings.TrimSpace(company))
+	if lower == "" {
+		return false
+	}
+	for _, p := range c.PreferredCompanies {
+		if p = strings.ToLower(strings.TrimSpace(p)); p != "" &&
+			(strings.Contains(lower, p) || strings.Contains(p, lower)) {
+			return true
+		}
+	}
+	return false
 }
 
 // CityPreferred reports whether a city is one of the preferred ones.

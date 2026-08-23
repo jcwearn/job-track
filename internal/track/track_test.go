@@ -255,3 +255,37 @@ func TestCriteriaLocationAcceptable(t *testing.T) {
 		t.Error("onsite ruled out with no preferred cities configured")
 	}
 }
+
+// A req open at several levels is one of them being the level you want.
+// Excluding it loses a real opportunity rather than filtering a wrong one.
+func TestTitleExclusionHandlesAlternations(t *testing.T) {
+	c := Criteria{ExcludeTitles: []string{"Lead", "Manager", "Director", "VP"}}
+
+	kept := []string{
+		"Senior / Lead / Principal Software Engineer, Full Stack (Product)",
+		"Senior / Lead / Principal Software Engineer - Foundations Team",
+		// A slash inside a parenthetical has nothing to do with seniority.
+		"Senior / Lead / Principal Software Engineer - Foundations Team (Infrastructure/Platform)",
+		"Software Engineer/Senior Software Engineer - AI Platform",
+		// A slash used for something other than levels.
+		"Senior Backend/Full Stack Engineer",
+	}
+	for _, title := range kept {
+		if c.TitleExcluded(title) {
+			t.Errorf("TitleExcluded(%q) = true; a Senior-eligible req was ruled out", title)
+		}
+	}
+
+	excluded := []string{
+		"Lead Software Engineer, Backend",
+		"Engineer Lead Senior",
+		"Sr. Lead Data Engineer",
+		// Every alternative is excluded, so the whole thing is.
+		"Lead / Principal Engineering Manager",
+	}
+	for _, title := range excluded {
+		if !c.TitleExcluded(title) {
+			t.Errorf("TitleExcluded(%q) = false; it should be ruled out", title)
+		}
+	}
+}

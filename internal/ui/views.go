@@ -63,6 +63,7 @@ type SettingsData struct {
 	Page
 	Criteria track.Criteria
 	Saved    bool
+	Regraded string
 }
 
 // FormData backs both the new and edit forms. Lead is zero for a new lead,
