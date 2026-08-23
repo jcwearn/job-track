@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"strings"
 	"syscall"
 	"time"
 
@@ -24,16 +25,30 @@ func main() {
 	// container. One replica running them at startup would work today, but it
 	// stops working silently the first time replicas goes to 2.
 	migrateOnly := flag.Bool("migrate", false, "apply migrations and exit")
-	seedFile := flag.String("seed", "", "import leads from a JSON file and exit")
+	configFile := flag.String("config", "", "apply a config file (criteria, leads, tasks) and exit")
+	seedFile := flag.String("seed", "", "deprecated alias for -config")
 	flag.Parse()
 
-	if err := run(*migrateOnly, *seedFile); err != nil {
+	// JOBTRACK_CONFIG_FILE is the env-var spelling, for deployments that mount
+	// the file rather than pass a flag.
+	path := firstNonEmpty(*configFile, *seedFile, os.Getenv("JOBTRACK_CONFIG_FILE"))
+
+	if err := run(*migrateOnly, path); err != nil {
 		slog.Error("fatal", "error", err)
 		os.Exit(1)
 	}
 }
 
-func run(migrateOnly bool, seedFile string) error {
+func firstNonEmpty(vals ...string) string {
+	for _, v := range vals {
+		if strings.TrimSpace(v) != "" {
+			return strings.TrimSpace(v)
+		}
+	}
+	return ""
+}
+
+func run(migrateOnly bool, configFile string) error {
 	cfg, err := config.Load()
 	if err != nil {
 		return err
@@ -72,12 +87,14 @@ func run(migrateOnly bool, seedFile string) error {
 	}
 	defer db.Close()
 
-	if seedFile != "" {
-		res, err := seed.Apply(ctx, db, seedFile, log)
+	if configFile != "" {
+		res, err := seed.Apply(ctx, db, configFile, log)
 		if err != nil {
 			return err
 		}
-		log.Info("seed applied",
+		log.Info("config applied",
+			"file", configFile,
+			"criteria_set", res.CriteriaSet,
 			"leads_created", res.LeadsCreated,
 			"leads_skipped", res.LeadsSkipped,
 			"tasks_created", res.TasksCreated,

@@ -1,5 +1,27 @@
 {
-  "_comment": "Example seed. Everything here is fictional. Copy it, replace it with your own leads, and apply with `job-track -seed <file>`. Re-applying is safe: leads and tasks that already exist are left alone.",
+  "_comment": "Example config. Everything here is fictional. Copy it to config.json (gitignored), replace it with your own criteria and leads, and apply with `make config CONFIG=config.json`. Criteria are declared: applying sets them. Leads and tasks are imported: anything already tracked is left alone, so re-applying is safe.",
+  "criteria": {
+    "comp_floor": 120000,
+    "currency": "USD",
+    "preferred_cities": [
+      "Berlin",
+      "Lisbon"
+    ],
+    "remote_ok": true,
+    "exclude_distant_onsite": true,
+    "exclude_titles": [
+      "Lead",
+      "Manager",
+      "Director",
+      "VP",
+      "Head of"
+    ],
+    "preferred_stack": [
+      "Go",
+      "Kubernetes",
+      "Postgres"
+    ]
+  },
   "leads": [
     {
       "company": "Northwind",
@@ -8,7 +30,11 @@
       "work_mode": "remote",
       "comp_min": 150000,
       "comp_max": 200000,
-      "tech_stack": ["Go", "Postgres", "Kubernetes"],
+      "tech_stack": [
+        "Go",
+        "Postgres",
+        "Kubernetes"
+      ],
       "source": "inhouse_recruiter",
       "source_detail": "Direct email",
       "grade": "A",
@@ -31,7 +57,10 @@
       "status": "new",
       "work_mode": "remote",
       "comp_max": 185000,
-      "tech_stack": ["TypeScript", "AWS"],
+      "tech_stack": [
+        "TypeScript",
+        "AWS"
+      ],
       "source": "agency_recruiter",
       "source_detail": "Cold email",
       "grade": "C",
@@ -57,14 +86,27 @@
       "source": "outbound",
       "source_detail": "Found via a job alert; nobody reached out",
       "grade": "B",
-      "grade_reasons": ["Preferred city", "No compensation stated"],
+      "grade_reasons": [
+        "Preferred city",
+        "No compensation stated"
+      ],
       "received_on": "2026-08-22",
       "notes": "Worth a referral rather than a cold application."
     }
   ],
   "tasks": [
-    { "title": "Reply to the recruiter", "company": "Northwind", "due_on": "2026-08-24" },
-    { "title": "Ask for the client name before being submitted", "company": "Ridgeway Search (client undisclosed)" },
-    { "title": "Fix the job-board profile: it advertises the wrong title", "due_on": "2026-08-26" }
+    {
+      "title": "Reply to the recruiter",
+      "company": "Northwind",
+      "due_on": "2026-08-24"
+    },
+    {
+      "title": "Ask for the client name before being submitted",
+      "company": "Ridgeway Search (client undisclosed)"
+    },
+    {
+      "title": "Fix the job-board profile: it advertises the wrong title",
+      "due_on": "2026-08-26"
+    }
   ]
 }

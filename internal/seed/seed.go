@@ -1,9 +1,17 @@
-// Package seed imports leads from a JSON file.
+// Package seed applies a config file: search criteria, plus any leads and
+// tasks to start from.
 //
-// It exists because re-typing a backlog of leads into a form is how you end up
-// not using the tracker at all. It is idempotent: leads and contacts that
-// already exist are left alone, so the same file can be applied after a schema
-// change without producing duplicates. See seed/example.json for the shape.
+// It exists so a setup can be reproduced from one file rather than retyped
+// through a form -- on a fresh database, on a second machine, after a schema
+// change. Applying it more than once is safe.
+//
+// The two halves have deliberately different semantics. Criteria are declared:
+// the file says what they are and applying it makes them so, because there is
+// one row and the file is the statement of intent. Leads and tasks are
+// imported: anything already tracked is left exactly as it is, because those
+// accumulate edits that a re-import must not undo.
+//
+// See config.example.json for the shape.
 package seed
 
 import (
@@ -22,14 +30,30 @@ import (
 
 // File is the on-disk shape.
 //
-// Comment exists only so a hand-edited seed can carry a note to its reader.
-// The decoder rejects unknown fields -- a typo should fail loudly rather than
+// Comment exists only so a hand-edited file can carry a note to its reader. The
+// decoder rejects unknown fields -- a typo should fail loudly rather than
 // import a lead with a silently dropped salary -- which would otherwise make
 // an explanatory key at the top of the file an error.
 type File struct {
-	Comment string `json:"_comment,omitempty"`
-	Leads   []Lead `json:"leads"`
-	Tasks   []Task `json:"tasks"`
+	Comment  string    `json:"_comment,omitempty"`
+	Criteria *Criteria `json:"criteria,omitempty"`
+	Leads    []Lead    `json:"leads,omitempty"`
+	Tasks    []Task    `json:"tasks,omitempty"`
+}
+
+// Criteria is the search rubric. A pointer on File, so that a file which omits
+// the block leaves whatever is configured alone rather than resetting it to
+// empty.
+type Criteria struct {
+	// CompFloor is a pointer for the same reason it is one in the database:
+	// omitted means no floor, which is not the same as a floor of zero.
+	CompFloor            *int     `json:"comp_floor,omitempty"`
+	Currency             string   `json:"currency,omitempty"`
+	PreferredCities      []string `json:"preferred_cities,omitempty"`
+	RemoteOK             bool     `json:"remote_ok,omitempty"`
+	ExcludeDistantOnsite bool     `json:"exclude_distant_onsite,omitempty"`
+	ExcludeTitles        []string `json:"exclude_titles,omitempty"`
+	PreferredStack       []string `json:"preferred_stack,omitempty"`
 }
 
 // Lead is one seeded opportunity. Dates are plain YYYY-MM-DD; nothing in a
@@ -71,8 +95,9 @@ type Task struct {
 	Company string `json:"company,omitempty"`
 }
 
-// Result reports what an import did.
+// Result reports what an apply did.
 type Result struct {
+	CriteriaSet  bool
 	LeadsCreated int
 	LeadsSkipped int
 	TasksCreated int
@@ -101,6 +126,14 @@ func applyReader(ctx context.Context, s *store.Store, r io.Reader, log *slog.Log
 	}
 
 	var res Result
+
+	if file.Criteria != nil {
+		if _, err := s.SaveCriteria(ctx, file.Criteria.toCriteria()); err != nil {
+			return res, fmt.Errorf("apply criteria: %w", err)
+		}
+		res.CriteriaSet = true
+	}
+
 	byCompany := make(map[string]string, len(file.Leads))
 
 	for _, sl := range file.Leads {
@@ -231,4 +264,16 @@ func parseDay(v string) (time.Time, error) {
 		return time.Time{}, fmt.Errorf("date %q: want YYYY-MM-DD", v)
 	}
 	return d, nil
+}
+
+func (c Criteria) toCriteria() track.Criteria {
+	return track.Criteria{
+		CompFloor:            c.CompFloor,
+		Currency:             c.Currency,
+		PreferredCities:      c.PreferredCities,
+		RemoteOK:             c.RemoteOK,
+		ExcludeDistantOnsite: c.ExcludeDistantOnsite,
+		ExcludeTitles:        c.ExcludeTitles,
+		PreferredStack:       c.PreferredStack,
+	}
 }

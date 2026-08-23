@@ -1,7 +1,18 @@
 GOLANGCI_VERSION := $(shell cat .golangci-lint-version)
 IMAGE ?= ghcr.io/jcwearn/job-track
 LOCAL_DSN ?= postgres://jobtrack:jobtrack@localhost:5433/jobtrack?sslmode=disable
-SEED ?= seed/example.json
+
+# A SEPARATE database, on the same server. The store tests truncate every table
+# they touch, so pointing them at the development database means `make test-all`
+# silently deletes whatever `make dev` is serving -- which is exactly what
+# happened once before this existed.
+TEST_DSN ?= postgres://jobtrack:jobtrack@localhost:5433/jobtrack_test?sslmode=disable
+CONFIG ?= config.example.json
+
+# 8080 is a busy port on a development machine. Override both if something else
+# already has them: `make dev PORT=8090 PROXY_PORT=7341`.
+PORT ?= 8080
+PROXY_PORT ?= 7331
 
 .PHONY: help
 help: ## Show this help
@@ -20,7 +31,10 @@ build: generate ## Build the binary into bin/
 db: ## Start the local Postgres and wait for it
 	docker compose up -d postgres
 	@until docker compose exec -T postgres pg_isready -U jobtrack >/dev/null 2>&1; do sleep 1; done
-	@echo "postgres ready on :5433"
+	@docker compose exec -T postgres psql -U jobtrack -tAc \
+		"SELECT 1 FROM pg_database WHERE datname='jobtrack_test'" | grep -q 1 || \
+		docker compose exec -T postgres createdb -U jobtrack jobtrack_test
+	@echo "postgres ready on :5433 (dev: jobtrack, tests: jobtrack_test)"
 
 .PHONY: db-down
 db-down: ## Stop the local Postgres (keeps the volume)
@@ -31,12 +45,32 @@ migrate: db ## Apply migrations to the local database
 	JOBTRACK_DATABASE_URL="$(LOCAL_DSN)" go run ./cmd/job-track -migrate
 
 .PHONY: seed
-seed: migrate ## Import the triage into the local database
-	JOBTRACK_DATABASE_URL="$(LOCAL_DSN)" go run ./cmd/job-track -seed $(SEED)
+seed: migrate ## Alias for `make config`
+	JOBTRACK_DATABASE_URL="$(LOCAL_DSN)" go run ./cmd/job-track -config $(CONFIG)
 
 .PHONY: run
-run: generate migrate ## Run locally on :8080
-	JOBTRACK_DATABASE_URL="$(LOCAL_DSN)" go run ./cmd/job-track
+run: generate migrate ## Run locally on $(PORT), no reload
+	JOBTRACK_DATABASE_URL="$(LOCAL_DSN)" JOBTRACK_ADDR=":$(PORT)" go run ./cmd/job-track
+
+# The development loop: edit a .templ or .go file, see it in the browser.
+#
+# templ's own watcher does all of it -- regenerate, rebuild, restart, and
+# reload the tab -- so there is no third-party reloader here and nothing to
+# install. It serves a proxy on $(PROXY_PORT) that injects the reload script and
+# forwards to the app on $(PORT); open the proxy, not the app, or nothing
+# reloads.
+.PHONY: dev
+dev: db migrate ## Run with live reload (open http://localhost:$(PROXY_PORT))
+	@echo "job-track on http://localhost:$(PROXY_PORT)  (proxying :$(PORT), live reload on)"
+	JOBTRACK_DATABASE_URL="$(LOCAL_DSN)" JOBTRACK_ADDR=":$(PORT)" JOBTRACK_LOG_LEVEL=debug \
+		go tool templ generate --watch \
+			--proxy="http://localhost:$(PORT)" --proxyport=$(PROXY_PORT) \
+			--open-browser=false \
+			--cmd="go run ./cmd/job-track"
+
+.PHONY: config
+config: db migrate ## Apply a config file (CONFIG=path, defaults to the example)
+	JOBTRACK_DATABASE_URL="$(LOCAL_DSN)" go run ./cmd/job-track -config $(CONFIG)
 
 .PHONY: test
 test: generate ## Run the unit tests with the race detector
@@ -46,11 +80,11 @@ test: generate ## Run the unit tests with the race detector
 # real Postgres. `make test` skips them; this target is the one that does not.
 .PHONY: test-all
 test-all: generate db ## Run every test, including the ones needing Postgres
-	JOBTRACK_TEST_DATABASE_URL="$(LOCAL_DSN)" go test -race ./...
+	JOBTRACK_TEST_DATABASE_URL="$(TEST_DSN)" go test -race ./...
 
 .PHONY: cover
 cover: generate db ## Write and open a coverage report
-	JOBTRACK_TEST_DATABASE_URL="$(LOCAL_DSN)" go test -race -coverprofile=coverage.out ./...
+	JOBTRACK_TEST_DATABASE_URL="$(TEST_DSN)" go test -race -coverprofile=coverage.out ./...
 	go tool cover -html=coverage.out -o coverage.html
 	@echo "wrote coverage.html"
 

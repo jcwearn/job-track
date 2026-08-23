@@ -3,12 +3,16 @@ package store_test
 import (
 	"context"
 	"errors"
+	"io"
+	"log/slog"
 	"net"
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/jcwearn/job-track/internal/seed"
 	"github.com/jcwearn/job-track/internal/store"
 	"github.com/jcwearn/job-track/internal/track"
 )
@@ -31,6 +35,7 @@ func testStore(t *testing.T) *store.Store {
 	if dsn == "" {
 		t.Skip("set JOBTRACK_TEST_DATABASE_URL to run store tests (see compose.yaml)")
 	}
+	mustBeATestDatabase(t, dsn)
 
 	ctx := t.Context()
 	if err := store.Migrate(ctx, dsn); err != nil {
@@ -647,6 +652,7 @@ func TestConnectIsPromptWhenTheDatabaseIsUp(t *testing.T) {
 	if dsn == "" {
 		t.Skip("set JOBTRACK_TEST_DATABASE_URL to run store tests (see compose.yaml)")
 	}
+	mustBeATestDatabase(t, dsn)
 
 	start := time.Now()
 	s, err := store.New(t.Context(), dsn)
@@ -682,5 +688,95 @@ func TestWaitErrorWrapsBothCauses(t *testing.T) {
 	var opErr *net.OpError
 	if !errors.As(err, &opErr) {
 		t.Errorf("error does not carry the underlying network failure: %v", err)
+	}
+}
+
+// Applying a config with a criteria block sets them; applying one without
+// leaves whatever is configured alone. That distinction is what makes it safe
+// to re-import leads without resetting a rubric.
+func TestApplyConfigCriteria(t *testing.T) {
+	s := testStore(t)
+	ctx := t.Context()
+
+	dir := t.TempDir()
+	withCriteria := filepath.Join(dir, "with.json")
+	if err := os.WriteFile(withCriteria, []byte(`{
+	  "criteria": {
+	    "comp_floor": 120000,
+	    "currency": "usd",
+	    "preferred_cities": ["Berlin"],
+	    "remote_ok": true,
+	    "exclude_titles": ["Lead", "Manager"],
+	    "preferred_stack": ["Go"]
+	  },
+	  "leads": [{"company": "Northwind", "title": "Senior Software Engineer"}]
+	}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	res, err := seed.Apply(ctx, s, withCriteria, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	if err != nil {
+		t.Fatalf("Apply: %v", err)
+	}
+	if !res.CriteriaSet || res.LeadsCreated != 1 {
+		t.Fatalf("result = %+v", res)
+	}
+
+	c, err := s.Criteria(ctx)
+	if err != nil {
+		t.Fatalf("Criteria: %v", err)
+	}
+	if c.CompFloor == nil || *c.CompFloor != 120000 {
+		t.Error("comp floor was not applied")
+	}
+	if c.Currency != "USD" {
+		t.Errorf("currency = %q, want USD (normalised)", c.Currency)
+	}
+	if !c.TitleExcluded("Engineering Manager") {
+		t.Error("title exclusions were not applied")
+	}
+
+	// A file with no criteria block must not wipe them.
+	noCriteria := filepath.Join(dir, "without.json")
+	if err := os.WriteFile(noCriteria, []byte(`{"leads": [{"company": "Beacon Labs"}]}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	res2, err := seed.Apply(ctx, s, noCriteria, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	if err != nil {
+		t.Fatalf("second Apply: %v", err)
+	}
+	if res2.CriteriaSet {
+		t.Error("a file with no criteria block reported setting them")
+	}
+
+	after, _ := s.Criteria(ctx)
+	if after.CompFloor == nil || *after.CompFloor != 120000 {
+		t.Fatal("criteria were reset by a file that did not mention them")
+	}
+}
+
+// Re-applying the same file must change nothing the second time.
+func TestApplyConfigIsIdempotent(t *testing.T) {
+	s := testStore(t)
+	ctx := t.Context()
+	log := slog.New(slog.NewTextHandler(io.Discard, nil))
+
+	first, err := seed.Apply(ctx, s, "../../config.example.json", log)
+	if err != nil {
+		t.Fatalf("Apply: %v", err)
+	}
+	if first.LeadsCreated == 0 || first.TasksCreated == 0 {
+		t.Fatalf("the example config imported nothing: %+v", first)
+	}
+
+	second, err := seed.Apply(ctx, s, "../../config.example.json", log)
+	if err != nil {
+		t.Fatalf("second Apply: %v", err)
+	}
+	if second.LeadsCreated != 0 || second.TasksCreated != 0 {
+		t.Fatalf("re-applying created rows: %+v", second)
+	}
+	if second.LeadsSkipped != first.LeadsCreated || second.TasksSkipped != first.TasksCreated {
+		t.Fatalf("re-apply did not account for everything: %+v vs %+v", second, first)
 	}
 }
