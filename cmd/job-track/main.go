@@ -48,7 +48,11 @@ func run(migrateOnly bool, seedFile string) error {
 	defer stop()
 
 	if migrateOnly {
-		migrateCtx, cancel := context.WithTimeout(ctx, time.Minute)
+		// Generous, because this waits for the database as well as migrating
+		// it. On a first deployment the operator has a volume to provision and
+		// an initdb to run before anything is listening, which took most of a
+		// minute the first time this shipped.
+		migrateCtx, cancel := context.WithTimeout(ctx, 5*time.Minute)
 		defer cancel()
 		if err := store.Migrate(migrateCtx, cfg.DatabaseURL); err != nil {
 			return err
@@ -57,7 +61,9 @@ func run(migrateOnly bool, seedFile string) error {
 		return nil
 	}
 
-	connectCtx, cancel := context.WithTimeout(ctx, 30*time.Second)
+	// Also generous, and for the same reason: the web process starts alongside
+	// its database, not after it.
+	connectCtx, cancel := context.WithTimeout(ctx, 5*time.Minute)
 	defer cancel()
 
 	db, err := store.New(connectCtx, cfg.DatabaseURL)
