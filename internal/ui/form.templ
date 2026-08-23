@@ -1,0 +1,175 @@
+package ui
+
+import "github.com/jcwearn/job-track/internal/track"
+
+// Form serves both add and edit.
+//
+// Company is the only required field. That is the point of the whole page:
+// most recruiter mail names a company and almost nothing else, and a form that
+// demands a salary band before it will record a lead is a form you route
+// around with a text file.
+templ Form(d FormData) {
+	@Layout(d.Page) {
+		if d.IsNew {
+			<h1>Add a lead</h1>
+			<p class="subtitle">Company is the only thing required. Fill in what you have.</p>
+		} else {
+			<h1>Edit { d.Lead.Company }</h1>
+			<p class="subtitle"><a href={ templ.SafeURL("/leads/" + d.Lead.ID) }>Back to the lead</a></p>
+		}
+
+		<form method="post" action={ formAction(d) } class="panel" style="max-width:900px">
+			<div class="grid-2">
+				<div class="field">
+					<label for="company">Company *</label>
+					<input type="text" id="company" name="company" value={ d.Lead.Company } required data-autofocus/>
+					if d.Errors["company"] != "" {
+						<span class="flash">{ d.Errors["company"] }</span>
+					}
+				</div>
+				<div class="field">
+					<label for="title">Role title</label>
+					<input type="text" id="title" name="title" value={ d.Lead.Title } placeholder="Senior Software Engineer, Backend"/>
+				</div>
+			</div>
+
+			<div class="grid-3">
+				<div class="field">
+					<label for="status">Status</label>
+					<select id="status" name="status">
+						for _, s := range track.Statuses {
+							<option value={ string(s) } selected?={ selected(string(d.Lead.Status), string(s)) }>{ s.Label() }</option>
+						}
+					</select>
+				</div>
+				<div class="field">
+					<label for="work_mode">Work mode</label>
+					<select id="work_mode" name="work_mode">
+						for _, m := range track.WorkModes {
+							<option value={ string(m) } selected?={ selected(string(d.Lead.WorkMode), string(m)) }>{ m.Label() }</option>
+						}
+					</select>
+				</div>
+				<div class="field">
+					<label for="city">City</label>
+					<input type="text" id="city" name="city" value={ d.Lead.City } placeholder="Berlin, DE"/>
+				</div>
+			</div>
+
+			<div class="grid-3">
+				<div class="field">
+					<label for="comp_min">Base min (USD)</label>
+					<input type="number" id="comp_min" name="comp_min" value={ intValue(d.Lead.CompMin) } min="0" step="1000" placeholder="leave blank if not stated"/>
+				</div>
+				<div class="field">
+					<label for="comp_max">Base max (USD)</label>
+					<input type="number" id="comp_max" name="comp_max" value={ intValue(d.Lead.CompMax) } min="0" step="1000"/>
+				</div>
+				<div class="field">
+					<label for="grade">Grade</label>
+					<input type="text" id="grade" name="grade" value={ d.Lead.Grade } placeholder="A" maxlength="2"/>
+				</div>
+			</div>
+			if d.Errors["comp"] != "" {
+				<div class="flash">{ d.Errors["comp"] }</div>
+			}
+
+			<div class="grid-2">
+				<div class="field">
+					<label for="source">Source</label>
+					<select id="source" name="source">
+						for _, s := range track.Sources {
+							<option value={ string(s) } selected?={ selected(string(d.Lead.Source), string(s)) }>{ s.Label() }</option>
+						}
+					</select>
+				</div>
+				<div class="field">
+					<label for="source_detail">Source detail</label>
+					<input type="text" id="source_detail" name="source_detail" value={ d.Lead.SourceDetail } placeholder="LinkedIn InMail"/>
+				</div>
+			</div>
+
+			<div class="field">
+				<label for="tech_stack">Tech stack</label>
+				<input type="text" id="tech_stack" name="tech_stack" value={ stackValue(d.Lead.TechStack) } placeholder="Go, Kubernetes, AWS, Postgres"/>
+			</div>
+
+			<div class="grid-2">
+				<div class="field">
+					<label for="url">Link</label>
+					<input type="url" id="url" name="url" value={ d.Lead.URL }/>
+				</div>
+				<div class="field">
+					<label for="received_on">Received</label>
+					<input type="date" id="received_on" name="received_on" value={ dateValue(d.Lead.ReceivedAt) }/>
+				</div>
+			</div>
+
+			<fieldset style="border:1px solid var(--border);border-radius:var(--radius-sm);padding:0.8rem;margin:0 0 0.8rem">
+				<legend style="font-size:0.78rem;color:var(--text-dim);font-weight:600">Contact</legend>
+				<div class="field">
+					<label for="contact_id">Existing</label>
+					<select id="contact_id" name="contact_id">
+						<option value="">None</option>
+						for _, c := range d.Contacts {
+							<option value={ c.ID } selected?={ selectedContact(d.Lead.ContactID, c.ID) }>{ contactLabel(c) }</option>
+						}
+					</select>
+				</div>
+				<p class="subtitle" style="margin:0 0 0.6rem">Or type a new one. A name and email creates a contact; an email that already exists updates it.</p>
+				<div class="grid-3">
+					<div class="field">
+						<label for="contact_name">Name</label>
+						<input type="text" id="contact_name" name="contact_name"/>
+					</div>
+					<div class="field">
+						<label for="contact_email">Email</label>
+						<input type="email" id="contact_email" name="contact_email"/>
+					</div>
+					<div class="field">
+						<label for="contact_org">Org</label>
+						<input type="text" id="contact_org" name="contact_org"/>
+					</div>
+				</div>
+				<label style="font-weight:500;display:flex;gap:0.4rem;align-items:center">
+					<input type="checkbox" name="contact_is_agency" value="1" style="width:auto"/>
+					Third-party agency rather than in-house
+				</label>
+			</fieldset>
+
+			<div class="field">
+				<label for="notes">Notes</label>
+				<textarea id="notes" name="notes" placeholder="Verbatim pitch, comp anchoring, anything worth remembering.">{ d.Lead.Notes }</textarea>
+			</div>
+
+			<div class="actions">
+				<button type="submit" class="primary">
+					if d.IsNew {
+						Add lead
+					} else {
+						Save
+					}
+				</button>
+				<a class="btn" href={ cancelHref(d) }>Cancel</a>
+			</div>
+		</form>
+	}
+}
+
+func formAction(d FormData) templ.SafeURL {
+	if d.IsNew {
+		return templ.SafeURL("/leads")
+	}
+	return templ.SafeURL("/leads/" + d.Lead.ID + "/edit")
+}
+
+func cancelHref(d FormData) templ.SafeURL {
+	if d.IsNew {
+		return templ.SafeURL("/leads")
+	}
+	return templ.SafeURL("/leads/" + d.Lead.ID)
+}
+
+func selectedContact(have *string, id string) bool {
+	return have != nil && *have == id
+}

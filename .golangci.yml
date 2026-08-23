@@ -1,0 +1,76 @@
+version: "2"
+
+# The shared go-ci.yaml runs `golangci-lint run` and nothing else, so this file
+# is the entire definition of what "lint" means here -- formatters included. In
+# v2 anything under `formatters:` is reported by the same run as an ordinary
+# issue tagged with the formatter that raised it, which is why there is no
+# separate format step in CI.
+
+linters:
+  default: standard
+  enable:
+    # Every query in internal/store returns rows that must be closed, and a
+    # leaked pgx.Rows holds a pooled connection until GC.
+    - rowserrcheck
+    - sqlclosecheck
+    - bodyclose
+    - errorlint
+    - gocritic
+    - misspell
+    # Returning a nil error after checking a non-nil one is the most likely way
+    # a store method silently starts reporting success on a failed write.
+    - nilerr
+    - revive
+    - unconvert
+    # Catches context.Background() and manual cleanup in tests where t.Context()
+    # and t.Cleanup exist.
+    - usetesting
+
+  settings:
+    gocritic:
+      enabled-tags:
+        - diagnostic
+        - style
+        - performance
+      disabled-checks:
+        # track.Lead is 312 bytes and is passed by value on purpose. The store
+        # methods normalise a lead's enums before writing -- CreateLead sets
+        # Status, WorkMode and Source to their defaults -- and doing that
+        # through a pointer would silently mutate the caller's struct. The copy
+        # is what makes those methods safe to call with a literal.
+        - hugeParam
+        # Same trade, on the read side. The board and the seed importer iterate
+        # a few hundred leads at most; a 312-byte copy per iteration is not a
+        # cost worth trading value semantics for.
+        - rangeValCopy
+
+    revive:
+      rules:
+        - name: exported
+        - name: indent-error-flow
+        - name: unexported-return
+        - name: errorf
+        - name: context-as-argument
+        - name: unreachable-code
+
+  exclusions:
+    rules:
+      # templ writes these, they are not ours to lint, and they are regenerated
+      # from the .templ source on every build.
+      - path: _templ\.go
+        linters:
+          - errcheck
+          - gocritic
+          - revive
+          - unconvert
+          - staticcheck
+
+formatters:
+  enable:
+    - gofmt
+    - goimports
+
+  exclusions:
+    generated: lax
+    paths:
+      - _templ\.go

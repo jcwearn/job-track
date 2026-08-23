@@ -1,0 +1,178 @@
+package ui
+
+import (
+	"time"
+
+	"github.com/jcwearn/job-track/internal/track"
+)
+
+// Lead is the detail page: the facts, the timeline, and the two things you do
+// from here -- move it, or write down what just happened.
+templ Lead(d LeadData) {
+	@Layout(d.Page) {
+		<div class="lead-head">
+			@gradeBadge(d.Lead.Grade)
+			<h1>{ d.Lead.Company }</h1>
+			<span class="pill" id="lead-status">{ d.Lead.Status.Label() }</span>
+		</div>
+		<p class="subtitle">
+			if d.Lead.Title != "" {
+				{ d.Lead.Title }
+			} else {
+				Role not stated
+			}
+		</p>
+
+		<div class="panels">
+			<div>
+				<section class="panel">
+					<div class="actions" style="margin-bottom:0.9rem">
+						<form hx-post={ "/leads/" + d.Lead.ID + "/status" } hx-target="body" hx-swap="outerHTML" class="actions">
+							<label for="move" style="margin:0">Move to</label>
+							<select id="move" name="status" style="width:auto">
+								for _, s := range track.Statuses {
+									<option value={ string(s) } selected?={ selected(string(d.Lead.Status), string(s)) }>{ s.Label() }</option>
+								}
+							</select>
+							<button type="submit" class="primary">Move</button>
+						</form>
+						<span class="spacer" style="flex:1"></span>
+						<a class="btn" href={ templ.SafeURL("/leads/" + d.Lead.ID + "/edit") }>Edit</a>
+						<button
+							class="danger"
+							data-confirm={ "Delete " + d.Lead.Company + "? This removes its timeline and tasks too." }
+							hx-delete={ "/leads/" + d.Lead.ID }
+							hx-target="body"
+							hx-swap="outerHTML"
+						>Delete</button>
+					</div>
+
+					<dl class="facts">
+						<dt>Comp</dt>
+						<dd>{ d.Lead.CompLabel() }</dd>
+						<dt>Location</dt>
+						<dd>{ d.Lead.LocationLabel() }</dd>
+						<dt>Source</dt>
+						<dd>
+							{ d.Lead.Source.Label() }
+							if d.Lead.SourceDetail != "" {
+								<span class="for">{ " · " + d.Lead.SourceDetail }</span>
+							}
+						</dd>
+						if len(d.Lead.TechStack) > 0 {
+							<dt>Stack</dt>
+							<dd>
+								for _, t := range d.Lead.TechStack {
+									<span class="tag">{ t }</span>{ " " }
+								}
+							</dd>
+						}
+						if d.Lead.ReceivedAt != nil {
+							<dt>Received</dt>
+							<dd>{ day(*d.Lead.ReceivedAt, d.Now) }</dd>
+						}
+						if d.Lead.URL != "" {
+							<dt>Link</dt>
+							<dd><a href={ templ.SafeURL(d.Lead.URL) } rel="noreferrer noopener" target="_blank">{ d.Lead.URL }</a></dd>
+						}
+						if d.Lead.Contact != nil {
+							<dt>Contact</dt>
+							<dd>
+								<strong>{ d.Lead.Contact.Name }</strong>
+								if d.Lead.Contact.IsAgency {
+									{ " " }<span class="pill agency">Agency</span>
+								}
+								if d.Lead.Contact.Org != "" {
+									<div class="for">{ d.Lead.Contact.Org }</div>
+								}
+								if d.Lead.Contact.Email != "" {
+									<div><a href={ templ.SafeURL("mailto:" + d.Lead.Contact.Email) }>{ d.Lead.Contact.Email }</a></div>
+								}
+								if d.Lead.Contact.Phone != "" {
+									<div class="for">{ d.Lead.Contact.Phone }</div>
+								}
+							</dd>
+						}
+					</dl>
+
+					if len(d.Lead.GradeReasons) > 0 {
+						<h2 style="margin-top:1rem">Why { d.Lead.Grade }</h2>
+						<ul class="reasons">
+							for _, r := range d.Lead.GradeReasons {
+								<li>{ r }</li>
+							}
+						</ul>
+					}
+
+					if d.Lead.Notes != "" {
+						<h2 style="margin-top:1rem">Notes</h2>
+						<div class="notes">{ d.Lead.Notes }</div>
+					}
+				</section>
+
+				<section class="panel">
+					<h2>Timeline</h2>
+					<form hx-post={ "/leads/" + d.Lead.ID + "/activity" } hx-target="#timeline" hx-swap="outerHTML" hx-on::after-request="this.reset()" style="margin-bottom:1rem">
+						<div class="grid-2">
+							<div class="field">
+								<label for="act-kind">What happened</label>
+								<select id="act-kind" name="kind">
+									for _, k := range track.ActivityKinds {
+										<option value={ string(k) }>{ k.Label() }</option>
+									}
+								</select>
+							</div>
+							<div class="field">
+								<label for="act-when">When</label>
+								<input type="date" id="act-when" name="occurred_on"/>
+							</div>
+						</div>
+						<div class="field">
+							<label for="act-body">Detail</label>
+							<textarea id="act-body" name="body" placeholder="Replied asking whether the top of the band is firm."></textarea>
+						</div>
+						<button type="submit" class="primary">Log it</button>
+					</form>
+					@Timeline(d.Timeline, d.Now)
+				</section>
+			</div>
+
+			<aside>
+				<section class="panel">
+					<h2>Tasks</h2>
+					@TaskList(d.Tasks, d.Now)
+					<form hx-post="/tasks" hx-target="#task-list" hx-swap="outerHTML" hx-on::after-request="this.reset()" style="margin-top:0.9rem">
+						<input type="hidden" name="lead_id" value={ d.Lead.ID }/>
+						<div class="field">
+							<label for="lt-title">What</label>
+							<input type="text" id="lt-title" name="title" required/>
+						</div>
+						<div class="field">
+							<label for="lt-due">Due</label>
+							<input type="date" id="lt-due" name="due_on"/>
+						</div>
+						<button type="submit">Add task</button>
+					</form>
+				</section>
+			</aside>
+		</div>
+	}
+}
+
+// Timeline is its own component so htmx can swap it when an entry is logged.
+templ Timeline(items []track.Activity, now time.Time) {
+	<ul class="timeline" id="timeline">
+		for _, a := range items {
+			<li>
+				<div class="when">{ stamp(a.OccurredAt, now) }</div>
+				<div class="what">{ a.Kind.Label() }</div>
+				if a.Body != "" {
+					<div class="body">{ a.Body }</div>
+				}
+			</li>
+		}
+		if len(items) == 0 {
+			<li><span class="for">Nothing logged yet.</span></li>
+		}
+	</ul>
+}

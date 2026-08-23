@@ -1,0 +1,22 @@
+# Everything about one person's actual job search: raw email exports, the
+# triage of them, reply drafts, and the seed built from it. This repo is the
+# generic tool; none of that belongs in it.
+private/
+working-material/
+
+# Build output
+/bin/
+/dist/
+
+# Local overrides
+.env
+*.local
+
+# Editor and OS noise
+.DS_Store
+.idea/
+.vscode/
+
+# Coverage
+*.out
+coverage.html

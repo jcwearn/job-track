@@ -1,0 +1,95 @@
+package ui
+
+// Settings is where the search criteria live.
+//
+// None of this is in the repository or in a deployment manifest, and that is
+// the point: a comp floor and a list of acceptable cities are personal, and
+// this tool should not ship with one person's answers compiled into it.
+templ Settings(d SettingsData) {
+	@Layout(d.Page) {
+		<h1>Criteria</h1>
+		<p class="subtitle">
+			What counts as a good lead. The scorer reads this; leave a field empty to
+			apply no rule at all.
+		</p>
+
+		if d.Saved {
+			<div class="flash ok">Saved.</div>
+		}
+
+		<form method="post" action="/settings" class="panel" style="max-width:760px">
+			<div class="grid-2">
+				<div class="field">
+					<label for="comp_floor">Base salary floor</label>
+					<input
+						type="number"
+						id="comp_floor"
+						name="comp_floor"
+						value={ intValue(d.Criteria.CompFloor) }
+						min="0"
+						step="1000"
+						placeholder="empty applies no floor"
+						data-autofocus
+					/>
+					<p class="hint">Scored on the top of a posted band. A lead with no stated band always passes.</p>
+				</div>
+				<div class="field">
+					<label for="currency">Currency</label>
+					<input type="text" id="currency" name="currency" value={ d.Criteria.Currency } maxlength="3" placeholder="USD"/>
+				</div>
+			</div>
+
+			<div class="field">
+				<label for="preferred_cities">Preferred cities</label>
+				<input
+					type="text"
+					id="preferred_cities"
+					name="preferred_cities"
+					value={ stackValue(d.Criteria.PreferredCities) }
+					placeholder="Berlin, Lisbon"
+				/>
+				<p class="hint">Comma separated. Matched as substrings, so a city name is enough.</p>
+			</div>
+
+			<div class="field">
+				<label style="font-weight:500;display:flex;gap:0.4rem;align-items:center">
+					<input type="checkbox" name="remote_ok" value="1" checked?={ d.Criteria.RemoteOK } style="width:auto"/>
+					Fully remote roles are acceptable
+				</label>
+				<label style="font-weight:500;display:flex;gap:0.4rem;align-items:center;margin-top:0.4rem">
+					<input type="checkbox" name="exclude_distant_onsite" value="1" checked?={ d.Criteria.ExcludeDistantOnsite } style="width:auto"/>
+					Rule out onsite and hybrid roles outside those cities
+				</label>
+				<p class="hint">A role with no city stated is never ruled out on its location.</p>
+			</div>
+
+			<div class="field">
+				<label for="exclude_titles">Exclude titles containing</label>
+				<input
+					type="text"
+					id="exclude_titles"
+					name="exclude_titles"
+					value={ stackValue(d.Criteria.ExcludeTitles) }
+					placeholder="Lead, Manager, Director, VP"
+				/>
+				<p class="hint">Case-insensitive substrings. "Lead" also catches "Team Lead" and "Lead Engineer".</p>
+			</div>
+
+			<div class="field">
+				<label for="preferred_stack">Preferred stack</label>
+				<input
+					type="text"
+					id="preferred_stack"
+					name="preferred_stack"
+					value={ stackValue(d.Criteria.PreferredStack) }
+					placeholder="Go, Kubernetes"
+				/>
+				<p class="hint">Worth a bonus, not a requirement.</p>
+			</div>
+
+			<div class="actions">
+				<button type="submit" class="primary">Save</button>
+			</div>
+		</form>
+	}
+}

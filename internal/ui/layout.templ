@@ -1,0 +1,85 @@
+package ui
+
+import "github.com/jcwearn/job-track/internal/track"
+
+// Layout is the shell every page shares.
+//
+// htmx is served from this binary rather than a CDN. The tracker lives on a
+// tailnet with no inbound internet path, so a CDN script tag would be one that
+// never resolves.
+templ Layout(p Page) {
+	<!DOCTYPE html>
+	<html lang="en">
+		<head>
+			<meta charset="utf-8"/>
+			<meta name="viewport" content="width=device-width, initial-scale=1"/>
+			<title>{ p.Title } · job-track</title>
+			<link rel="stylesheet" href="/static/styles.css"/>
+			<link rel="icon" href="/static/icon.svg" type="image/svg+xml"/>
+			<script src="/static/vendor/htmx-2.0.10.min.js" defer></script>
+			<script src="/static/app.js" defer></script>
+		</head>
+		<body>
+			<header class="topbar">
+				<a class="brand" href="/">
+					@icon()
+					job-track
+				</a>
+				<nav class="nav">
+					<a href="/" aria-current={ current(p.Nav, "board") }>Board</a>
+					<a href="/leads" aria-current={ current(p.Nav, "leads") }>Leads</a>
+					<a href="/contacts" aria-current={ current(p.Nav, "contacts") }>Contacts</a>
+					<a href="/settings" aria-current={ current(p.Nav, "settings") }>Criteria</a>
+				</nav>
+				<span class="spacer"></span>
+				<a class="btn primary" href="/leads/new">Add lead</a>
+			</header>
+			<main>
+				if p.Flash != "" {
+					<div class="flash">{ p.Flash }</div>
+				}
+				{ children... }
+			</main>
+		</body>
+	</html>
+}
+
+// current returns the aria-current value for a nav item, or the empty string,
+// which templ omits entirely rather than rendering aria-current="".
+func current(nav, want string) string {
+	if nav == want {
+		return "page"
+	}
+	return ""
+}
+
+templ icon() {
+	<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+		<path d="M4 20V10M10 20V4M16 20v-6M22 20H2"></path>
+	</svg>
+}
+
+// gradeBadge draws a grade, or nothing when the lead has not been scored.
+templ gradeBadge(grade string) {
+	if grade != "" {
+		<span class={ gradeClass(grade) } title="Fit grade">{ grade }</span>
+	}
+}
+
+// leadCard is one card on the board, and the same fragment htmx swaps back in
+// when a lead moves.
+templ leadCard(l track.Lead) {
+	<a class="card" href={ templ.SafeURL("/leads/" + l.ID) }>
+		<div class="company">{ l.Company }</div>
+		if l.Title != "" {
+			<div class="role">{ l.Title }</div>
+		}
+		<div class="meta">
+			@gradeBadge(l.Grade)
+			if hasComp(l) {
+				<span class="comp">{ l.CompLabel() }</span>
+			}
+			<span>{ l.LocationLabel() }</span>
+		</div>
+	</a>
+}

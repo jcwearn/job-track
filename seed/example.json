@@ -1,0 +1,70 @@
+{
+  "_comment": "Example seed. Everything here is fictional. Copy it, replace it with your own leads, and apply with `job-track -seed <file>`. Re-applying is safe: leads and tasks that already exist are left alone.",
+  "leads": [
+    {
+      "company": "Northwind",
+      "title": "Senior Software Engineer, Platform",
+      "status": "interested",
+      "work_mode": "remote",
+      "comp_min": 150000,
+      "comp_max": 200000,
+      "tech_stack": ["Go", "Postgres", "Kubernetes"],
+      "source": "inhouse_recruiter",
+      "source_detail": "Direct email",
+      "grade": "A",
+      "grade_reasons": [
+        "Stack and level both match",
+        "In-house recruiter rather than an agency"
+      ],
+      "received_on": "2026-08-17",
+      "notes": "Reply before the sequence closes.",
+      "contact": {
+        "name": "Dana Okafor",
+        "email": "dana@northwind.example",
+        "org": "Northwind",
+        "role_title": "Senior Technical Recruiter"
+      }
+    },
+    {
+      "company": "Ridgeway Search (client undisclosed)",
+      "title": "Senior Backend Engineer",
+      "status": "new",
+      "work_mode": "remote",
+      "comp_max": 185000,
+      "tech_stack": ["TypeScript", "AWS"],
+      "source": "agency_recruiter",
+      "source_detail": "Cold email",
+      "grade": "C",
+      "grade_reasons": [
+        "Client name withheld",
+        "Agency sourcing, no compensation floor stated"
+      ],
+      "received_on": "2026-08-19",
+      "contact": {
+        "name": "Sam Reyes",
+        "email": "sam@ridgeway.example",
+        "org": "Ridgeway Search",
+        "role_title": "Talent Partner",
+        "is_agency": true
+      }
+    },
+    {
+      "company": "Meridian Media",
+      "title": "Senior Software Engineer",
+      "status": "new",
+      "work_mode": "hybrid",
+      "city": "Berlin, DE",
+      "source": "outbound",
+      "source_detail": "Found via a job alert; nobody reached out",
+      "grade": "B",
+      "grade_reasons": ["Preferred city", "No compensation stated"],
+      "received_on": "2026-08-22",
+      "notes": "Worth a referral rather than a cold application."
+    }
+  ],
+  "tasks": [
+    { "title": "Reply to the recruiter", "company": "Northwind", "due_on": "2026-08-24" },
+    { "title": "Ask for the client name before being submitted", "company": "Ridgeway Search (client undisclosed)" },
+    { "title": "Fix the job-board profile: it advertises the wrong title", "due_on": "2026-08-26" }
+  ]
+}

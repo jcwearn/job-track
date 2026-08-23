@@ -1,0 +1,139 @@
+package ui
+
+import (
+	"time"
+
+	"github.com/jcwearn/job-track/internal/track"
+)
+
+// Board is the dashboard: the pipeline on the left, what is due on the right.
+//
+// The two halves answer different questions. The board answers "where does
+// everything stand"; the task panel answers "what happens today", which is the
+// one a search actually runs on.
+templ Board(d BoardData) {
+	@Layout(d.Page) {
+		<div class="panels">
+			<div>
+				<h1>Pipeline</h1>
+				<p class="subtitle">
+					{ itoa(d.Counts[track.StatusNew]) } new · { itoa(activeTotal(d.Counts)) } active
+					if d.Counts[track.StatusRejected]+d.Counts[track.StatusDeclined]+d.Counts[track.StatusArchived] > 0 {
+						· <a href="/leads?terminal=1">{ itoa(d.Counts[track.StatusRejected] + d.Counts[track.StatusDeclined] + d.Counts[track.StatusArchived]) } closed</a>
+					}
+				</p>
+				<div class="board">
+					for _, col := range d.Columns {
+						<section class="column">
+							<header>
+								<span>{ col.Status.Label() }</span>
+								<span class="count">{ itoa(len(col.Leads)) }</span>
+							</header>
+							<div class="stack">
+								for _, l := range col.Leads {
+									@leadCard(l)
+								}
+								if len(col.Leads) == 0 {
+									<p class="empty">—</p>
+								}
+							</div>
+						</section>
+					}
+				</div>
+			</div>
+
+			<aside>
+				<section class="panel">
+					<h2>Due</h2>
+					@TaskList(d.Tasks, d.Now)
+				</section>
+				<section class="panel">
+					<h2>Add a task</h2>
+					<form hx-post="/tasks" hx-target="#task-list" hx-swap="outerHTML" hx-on::after-request="this.reset()">
+						<div class="field">
+							<label for="task-title">What</label>
+							<input type="text" id="task-title" name="title" required placeholder="Reply to the recruiter"/>
+						</div>
+						<div class="field">
+							<label for="task-due">Due</label>
+							<input type="date" id="task-due" name="due_on"/>
+						</div>
+						<button type="submit" class="primary">Add</button>
+					</form>
+				</section>
+			</aside>
+		</div>
+	}
+}
+
+// TaskList is its own component because htmx swaps it on every check and add.
+templ TaskList(tasks []track.Task, now time.Time) {
+	<ul class="tasks" id="task-list">
+		for _, t := range tasks {
+			<li class={ taskClass(t) }>
+				if t.Done() {
+					<span class="check done" aria-hidden="true">✓</span>
+				} else {
+					<button
+						class="check"
+						title="Mark done"
+						aria-label={ "Mark done: " + t.Title }
+						hx-post={ "/tasks/" + t.ID + "/done" }
+						hx-target="#task-list"
+						hx-swap="outerHTML"
+					></button>
+				}
+				<div>
+					<div>{ t.Title }</div>
+					<div>
+						if t.DueOn != nil {
+							<span class={ dueClass(t, now) }>{ day(*t.DueOn, now) }</span>
+						}
+						if t.Lead != nil {
+							<span class="for">
+								if t.DueOn != nil {
+									{ " · " }
+								}
+								<a href={ templ.SafeURL("/leads/" + t.Lead.ID) }>{ t.Lead.Company }</a>
+							</span>
+						}
+					</div>
+				</div>
+			</li>
+		}
+		if len(tasks) == 0 {
+			<li><span class="for">Nothing due. Add one below.</span></li>
+		}
+	</ul>
+}
+
+// taskClass marks a completed task.
+//
+// The lead page lists a lead's whole task history, done included, so a
+// completed one has to read as completed -- otherwise it renders with an empty
+// checkbox and looks outstanding, which is worse than not showing it at all.
+func taskClass(t track.Task) string {
+	if t.Done() {
+		return "done"
+	}
+	return ""
+}
+
+// dueClass turns an overdue task red. This is the only colour in the panel and
+// it is load-bearing: an assessment with a deadline nobody is tracking is
+// exactly what this panel exists to prevent.
+func dueClass(t track.Task, now time.Time) string {
+	if t.Overdue(now) {
+		return "due overdue"
+	}
+	return "due"
+}
+
+// activeTotal counts everything not in a terminal status.
+func activeTotal(counts map[track.Status]int) int {
+	n := 0
+	for _, s := range track.ActiveStatuses() {
+		n += counts[s]
+	}
+	return n
+}
