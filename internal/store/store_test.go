@@ -1,8 +1,11 @@
 package store_test
 
 import (
+	"context"
 	"errors"
+	"net"
 	"os"
+	"strings"
 	"testing"
 	"time"
 
@@ -587,5 +590,97 @@ func TestSaveCriteriaRoundTrip(t *testing.T) {
 	}
 	if !again.UpdatedAt.After(saved.UpdatedAt) && !again.UpdatedAt.Equal(saved.UpdatedAt) {
 		t.Error("updated_at went backwards")
+	}
+}
+
+// A pod starting alongside its database finds nothing listening for the first
+// half minute. Both entry points have to wait rather than exit, or an ordinary
+// cold start becomes a crash-loop.
+func TestConnectWaitsForAnAbsentDatabase(t *testing.T) {
+	// Port 1 on the loopback: nothing listens there, and connections are
+	// refused immediately rather than hanging, so this exercises the retry
+	// path rather than a timeout.
+	const dead = "postgres://nobody:nobody@127.0.0.1:1/nothing?sslmode=disable&connect_timeout=1"
+
+	ctx, cancel := context.WithTimeout(t.Context(), 2500*time.Millisecond)
+	defer cancel()
+
+	start := time.Now()
+	_, err := store.New(ctx, dead)
+	elapsed := time.Since(start)
+
+	if err == nil {
+		t.Fatal("New succeeded against a port with nothing behind it")
+	}
+	// It must have retried rather than returned on the first refusal.
+	if elapsed < time.Second {
+		t.Errorf("New gave up after %v; it should retry until the context expires", elapsed)
+	}
+	// And the error has to name the underlying problem. "context deadline
+	// exceeded" alone would send someone looking at timeouts when the real
+	// answer is a wrong password or a wrong host.
+	if !strings.Contains(err.Error(), "connect") && !strings.Contains(err.Error(), "refused") {
+		t.Errorf("error does not carry the last failure: %v", err)
+	}
+}
+
+func TestMigrateWaitsForAnAbsentDatabase(t *testing.T) {
+	const dead = "postgres://nobody:nobody@127.0.0.1:1/nothing?sslmode=disable&connect_timeout=1"
+
+	ctx, cancel := context.WithTimeout(t.Context(), 2*time.Second)
+	defer cancel()
+
+	start := time.Now()
+	err := store.Migrate(ctx, dead)
+
+	if err == nil {
+		t.Fatal("Migrate succeeded against a port with nothing behind it")
+	}
+	if time.Since(start) < time.Second {
+		t.Errorf("Migrate gave up after %v; it should retry", time.Since(start))
+	}
+}
+
+// The wait must not slow down the case where the database is already there.
+func TestConnectIsPromptWhenTheDatabaseIsUp(t *testing.T) {
+	dsn := os.Getenv("JOBTRACK_TEST_DATABASE_URL")
+	if dsn == "" {
+		t.Skip("set JOBTRACK_TEST_DATABASE_URL to run store tests (see compose.yaml)")
+	}
+
+	start := time.Now()
+	s, err := store.New(t.Context(), dsn)
+	if err != nil {
+		t.Fatalf("New: %v", err)
+	}
+	defer s.Close()
+
+	if elapsed := time.Since(start); elapsed > retryInterval {
+		t.Errorf("New took %v against a live database; the retry loop should not delay the first attempt", elapsed)
+	}
+}
+
+// retryInterval mirrors the unexported constant in the store package. If that
+// changes, this test's assumption about a prompt first attempt changes with it.
+const retryInterval = time.Second
+
+// The timeout error has to remain matchable as both a deadline and whatever
+// actually went wrong, which is why both are wrapped rather than one formatted.
+func TestWaitErrorWrapsBothCauses(t *testing.T) {
+	const dead = "postgres://nobody:nobody@127.0.0.1:1/nothing?sslmode=disable&connect_timeout=1"
+
+	ctx, cancel := context.WithTimeout(t.Context(), 1500*time.Millisecond)
+	defer cancel()
+
+	_, err := store.New(ctx, dead)
+	if err == nil {
+		t.Fatal("New succeeded against a port with nothing behind it")
+	}
+	if !errors.Is(err, context.DeadlineExceeded) {
+		t.Errorf("error is not matchable as a deadline: %v", err)
+	}
+	var opErr *net.OpError
+	if !errors.As(err, &opErr) {
+		t.Errorf("error does not carry the underlying network failure: %v", err)
 	}
 }

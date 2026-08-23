@@ -13,6 +13,8 @@ import (
 	"embed"
 	"errors"
 	"fmt"
+	"log/slog"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
@@ -36,11 +38,17 @@ type Store struct {
 	pool *pgxpool.Pool
 }
 
-// New opens a pool against dsn and verifies it can be reached.
+// New opens a pool against dsn and waits until it can be reached.
 //
 // It does not migrate. Migration is a separate call because the deployment runs
 // it from an init container while the web process runs this, and conflating the
 // two is how two replicas race each other through the same migration.
+//
+// The wait is the point. This process starts alongside its database rather than
+// after it -- on a fresh deployment the operator is still provisioning a volume
+// and running initdb -- and there is nothing listening for the first half
+// minute. Giving up on the first refused connection turns an ordinary cold
+// start into a crash-loop.
 func New(ctx context.Context, dsn string) (*Store, error) {
 	cfg, err := pgxpool.ParseConfig(dsn)
 	if err != nil {
@@ -52,12 +60,51 @@ func New(ctx context.Context, dsn string) (*Store, error) {
 		return nil, fmt.Errorf("open pool: %w", err)
 	}
 
-	if err := pool.Ping(ctx); err != nil {
+	if err := waitFor(ctx, "database", pool.Ping); err != nil {
 		pool.Close()
-		return nil, fmt.Errorf("ping: %w", err)
+		return nil, err
 	}
 
 	return &Store{pool: pool}, nil
+}
+
+// retryInterval is how long to wait between attempts. Fixed rather than
+// exponential: the thing being waited on takes tens of seconds and then becomes
+// available all at once, so backing off only adds latency to the success case.
+const retryInterval = time.Second
+
+// waitFor retries fn until it succeeds or ctx is done.
+//
+// The error it returns on timeout wraps both the deadline and the last failure,
+// because "connection refused" and "password authentication failed" want
+// completely different fixes and only one of them is worth waiting through.
+// Wrapping both keeps errors.Is working for either.
+func waitFor(ctx context.Context, what string, fn func(context.Context) error) error {
+	var last error
+	for attempt := 1; ; attempt++ {
+		err := fn(ctx)
+		if err == nil {
+			if attempt > 1 {
+				slog.Info("connected", "target", what, "attempts", attempt)
+			}
+			return nil
+		}
+		last = err
+
+		// ctx.Err() rather than the returned error: a failure caused by the
+		// deadline expiring mid-attempt should stop here, not sleep and retry.
+		if ctx.Err() != nil {
+			return fmt.Errorf("waiting for %s: %w (last error: %w)", what, ctx.Err(), last)
+		}
+
+		slog.Debug("waiting", "target", what, "attempt", attempt, "error", err)
+
+		select {
+		case <-ctx.Done():
+			return fmt.Errorf("waiting for %s: %w (last error: %w)", what, ctx.Err(), last)
+		case <-time.After(retryInterval):
+		}
+	}
 }
 
 // Close releases the pool.
@@ -79,6 +126,12 @@ func Migrate(ctx context.Context, dsn string) error {
 	// after the migrations have already committed. Nothing useful to do with
 	// it, and reporting it would mask the migration's own error.
 	defer func() { _ = db.Close() }()
+
+	// Same wait as New, and for the same reason: the init container that runs
+	// this starts at the same moment as the database it migrates.
+	if err := waitFor(ctx, "database", db.PingContext); err != nil {
+		return err
+	}
 
 	goose.SetBaseFS(migrationsFS)
 	goose.SetLogger(goose.NopLogger())
