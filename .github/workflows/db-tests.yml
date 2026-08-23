@@ -59,15 +59,15 @@ jobs:
           JOBTRACK_TEST_DATABASE_URL: postgres://jobtrack:jobtrack@localhost:5433/jobtrack?sslmode=disable
         run: go test -race ./...
 
-      # The seed file is data, and a typo in it is not something to discover on
-      # a fresh cluster. The importer rejects unknown fields and unknown enum
-      # values, so applying it is the validation.
-      - name: Seed file imports cleanly
+      # The example config is data, and a typo in it is not something to
+      # discover on a fresh database. The importer rejects unknown fields and
+      # unknown enum values, so applying it is the validation.
+      - name: Example config applies cleanly
         env:
           JOBTRACK_DATABASE_URL: postgres://jobtrack:jobtrack@localhost:5433/jobtrack?sslmode=disable
         run: |
           set -euo pipefail
           go run ./cmd/job-track -migrate
-          go run ./cmd/job-track -seed seed/example.json
+          go run ./cmd/job-track -config config.example.json
           # Idempotent: a second run must create nothing.
-          go run ./cmd/job-track -seed seed/example.json
+          go run ./cmd/job-track -config config.example.json

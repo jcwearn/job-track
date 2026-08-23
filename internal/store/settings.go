@@ -2,6 +2,7 @@ package store
 
 import (
 	"context"
+	"strings"
 
 	"github.com/jcwearn/job-track/internal/track"
 )
@@ -34,10 +35,19 @@ func (s *Store) Criteria(ctx context.Context) (track.Criteria, error) {
 }
 
 // SaveCriteria overwrites the settings row.
+//
+// Normalisation happens here rather than in the callers, because there are two
+// of them -- the settings form and the config file -- and a currency that comes
+// out "USD" when typed and "usd" when imported is the kind of difference that
+// only surfaces much later, in a comparison that quietly never matches.
 func (s *Store) SaveCriteria(ctx context.Context, c track.Criteria) (track.Criteria, error) {
+	c.Currency = strings.ToUpper(strings.TrimSpace(c.Currency))
 	if c.Currency == "" {
 		c.Currency = "USD"
 	}
+	c.PreferredCities = cleanStrings(c.PreferredCities)
+	c.ExcludeTitles = cleanStrings(c.ExcludeTitles)
+	c.PreferredStack = cleanStrings(c.PreferredStack)
 
 	const q = `
 		UPDATE settings SET
@@ -53,4 +63,17 @@ func (s *Store) SaveCriteria(ctx context.Context, c track.Criteria) (track.Crite
 		return track.Criteria{}, wrapErr(err)
 	}
 	return s.Criteria(ctx)
+}
+
+// cleanStrings trims each entry and drops the empties, so a trailing comma in
+// the form and a stray blank in a hand-edited config file both come out the
+// same as neither.
+func cleanStrings(in []string) []string {
+	out := make([]string, 0, len(in))
+	for _, v := range in {
+		if v = strings.TrimSpace(v); v != "" {
+			out = append(out, v)
+		}
+	}
+	return out
 }

@@ -4,7 +4,7 @@
 
 | Phase | Status | Updated | Notes |
 |-------|--------|---------|-------|
-| 1. Core tracker | Complete | 2026-08-23 | Board, leads, timeline, tasks, criteria, seed importer |
+| 1. Core tracker | Complete | 2026-08-23 | Board, leads, timeline, tasks, criteria, config importer |
 | 2. Gmail ingestion | Not Started | — | Needs a Google Cloud project and an OAuth client first |
 | 3. Scoring | Not Started | — | Reads `track.Criteria`; the domain helpers are already written and tested |
 | 4. Draft-and-approve | Not Started | — | — |
@@ -26,6 +26,15 @@ Decisions worth not relitigating:
 - **gocritic `hugeParam` and `rangeValCopy` are disabled**, with reasons in
   `.golangci.yml`. `track.Lead` is passed by value deliberately: the store
   normalises enums before writing, and a pointer would mutate the caller.
+
+Working on it:
+
+- `make dev` is the loop — Postgres, migrations and the app with live reload,
+  served through templ's proxy on :7331. Editing a `.templ` or `.go` file
+  rebuilds and reloads the tab. Deploying to a cluster to check a change is not
+  the feedback loop to use.
+- `make config CONFIG=config.json` applies a setup. `config*.json` is
+  gitignored apart from the example.
 
 Gotchas:
 

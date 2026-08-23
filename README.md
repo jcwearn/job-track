@@ -18,9 +18,9 @@ to before their sequence closed.
 - **Criteria** — a comp floor, preferred cities, title exclusions and a
   preferred stack, edited in the UI and stored in the database. Nothing personal
   is compiled into the binary or committed to a manifest.
-- **Seeding** — import a backlog from JSON rather than retyping it. Idempotent,
-  so re-applying after a schema change does not duplicate anything. See
-  [`seed/example.json`](seed/example.json).
+- **Config file** — declare criteria and import a backlog of leads from one
+  JSON file, so a setup can be reproduced rather than retyped. Applying it
+  again is safe. See [`config.example.json`](config.example.json).
 
 ## Design notes
 
@@ -46,14 +46,48 @@ layer in front.
 ## Running it
 
 ```bash
-make db      # Postgres on :5433 via docker compose
-make seed    # migrate, then import seed/example.json
-make run     # http://localhost:8080
+make dev     # Postgres, migrations, and the app with live reload
 ```
 
-`make test` runs the unit tests; `make test-all` also runs the store tests,
-which need a real Postgres because everything worth testing in that package is
-the SQL.
+Then open **http://localhost:7331** — the templ proxy, which injects the reload
+script and forwards to the app on :8080. Open :8080 directly and everything
+works except the reloading. Edit a `.templ` or `.go` file and the browser
+follows along; there is no separate reloader to install.
+
+Both ports are configurable, for a machine where something else already has
+them:
+
+```bash
+make dev PORT=8090 PROXY_PORT=7341
+```
+
+Other targets: `make run` (no reload), `make db` / `make db-down` (Postgres
+only), `make test` (unit tests), `make test-all` (also the store tests, which
+need a real Postgres because everything worth testing in that package is the
+SQL).
+
+### Your setup in a file
+
+Copy the example, fill it in, and apply it:
+
+```bash
+cp config.example.json config.json      # config*.json is gitignored
+make config CONFIG=config.json
+```
+
+The two halves behave differently on purpose:
+
+- **Criteria are declared.** Applying the file sets them. There is one row and
+  the file is the statement of intent.
+- **Leads and tasks are imported.** Anything already tracked is left exactly as
+  it is, so re-applying never undoes an edit or duplicates a row.
+
+A file with no `criteria` block leaves the configured criteria alone rather
+than resetting them, which is what makes it safe to keep a leads-only file
+around.
+
+`JOBTRACK_CONFIG_FILE` is the environment-variable spelling of `-config`, for
+deployments that mount the file instead of passing a flag.
 
 ### Configuration
 
@@ -65,8 +99,10 @@ the SQL.
 | `JOBTRACK_ADDR` | `:8080` | |
 | `JOBTRACK_LOG_LEVEL` | `info` | |
 | `TZ` | container default | Set it. Due dates are human dates, and under UTC "due Friday" renders as Thursday all evening. |
+| `JOBTRACK_CONFIG_FILE` | — | Apply this config file and exit. Same as `-config`. |
 
-Flags: `-migrate` applies migrations and exits; `-seed <file>` imports and exits.
+Flags: `-migrate` applies migrations and exits; `-config <file>` applies a
+config file and exits.
 
 ## Deploying
 

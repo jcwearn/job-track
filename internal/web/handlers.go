@@ -317,7 +317,7 @@ func (s *Server) handleSettingsSave(w http.ResponseWriter, r *http.Request) {
 		// An empty box means "apply no floor", which is a nil pointer rather
 		// than a floor of zero -- the same distinction the lead form makes.
 		CompFloor:            parseMoney(r.PostFormValue("comp_floor")),
-		Currency:             strings.ToUpper(strings.TrimSpace(r.PostFormValue("currency"))),
+		Currency:             r.PostFormValue("currency"),
 		PreferredCities:      splitStack(r.PostFormValue("preferred_cities")),
 		RemoteOK:             r.PostFormValue("remote_ok") == "1",
 		ExcludeDistantOnsite: r.PostFormValue("exclude_distant_onsite") == "1",

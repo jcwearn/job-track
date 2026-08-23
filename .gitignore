@@ -1,8 +1,13 @@
 # Everything about one person's actual job search: raw email exports, the
-# triage of them, reply drafts, and the seed built from it. This repo is the
+# triage of them, reply drafts, and the config built from it. This repo is the
 # generic tool; none of that belongs in it.
+#
+# config.example.json IS checked in. Any other config*.json is not -- a real one
+# carries a salary target, recruiter names and contact details.
 private/
 working-material/
+config*.json
+!config.example.json
 
 # Build output
 /bin/
