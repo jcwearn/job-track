@@ -79,6 +79,10 @@ Run `-migrate` from an init container rather than at startup, so raising
 `/healthz` is liveness and deliberately does not touch the database; `/readyz`
 is readiness and does.
 
+## License
+
+MIT. See [LICENSE](LICENSE).
+
 ## Built with
 
 Go, [templ](https://templ.guide), [htmx](https://htmx.org) (vendored, not from a
