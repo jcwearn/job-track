@@ -3,6 +3,7 @@ package store_test
 import (
 	"context"
 	"errors"
+	"net"
 	"os"
 	"strings"
 	"testing"
@@ -662,3 +663,24 @@ func TestConnectIsPromptWhenTheDatabaseIsUp(t *testing.T) {
 // retryInterval mirrors the unexported constant in the store package. If that
 // changes, this test's assumption about a prompt first attempt changes with it.
 const retryInterval = time.Second
+
+// The timeout error has to remain matchable as both a deadline and whatever
+// actually went wrong, which is why both are wrapped rather than one formatted.
+func TestWaitErrorWrapsBothCauses(t *testing.T) {
+	const dead = "postgres://nobody:nobody@127.0.0.1:1/nothing?sslmode=disable&connect_timeout=1"
+
+	ctx, cancel := context.WithTimeout(t.Context(), 1500*time.Millisecond)
+	defer cancel()
+
+	_, err := store.New(ctx, dead)
+	if err == nil {
+		t.Fatal("New succeeded against a port with nothing behind it")
+	}
+	if !errors.Is(err, context.DeadlineExceeded) {
+		t.Errorf("error is not matchable as a deadline: %v", err)
+	}
+	var opErr *net.OpError
+	if !errors.As(err, &opErr) {
+		t.Errorf("error does not carry the underlying network failure: %v", err)
+	}
+}

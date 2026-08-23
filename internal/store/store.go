@@ -75,10 +75,10 @@ const retryInterval = time.Second
 
 // waitFor retries fn until it succeeds or ctx is done.
 //
-// The error it returns on timeout carries the last failure rather than a bare
-// deadline message, because "connection refused" and "password authentication
-// failed" want completely different fixes and only one of them is worth
-// waiting through.
+// The error it returns on timeout wraps both the deadline and the last failure,
+// because "connection refused" and "password authentication failed" want
+// completely different fixes and only one of them is worth waiting through.
+// Wrapping both keeps errors.Is working for either.
 func waitFor(ctx context.Context, what string, fn func(context.Context) error) error {
 	var last error
 	for attempt := 1; ; attempt++ {
@@ -94,14 +94,14 @@ func waitFor(ctx context.Context, what string, fn func(context.Context) error) e
 		// ctx.Err() rather than the returned error: a failure caused by the
 		// deadline expiring mid-attempt should stop here, not sleep and retry.
 		if ctx.Err() != nil {
-			return fmt.Errorf("waiting for %s: %w (last error: %v)", what, ctx.Err(), last)
+			return fmt.Errorf("waiting for %s: %w (last error: %w)", what, ctx.Err(), last)
 		}
 
 		slog.Debug("waiting", "target", what, "attempt", attempt, "error", err)
 
 		select {
 		case <-ctx.Done():
-			return fmt.Errorf("waiting for %s: %w (last error: %v)", what, ctx.Err(), last)
+			return fmt.Errorf("waiting for %s: %w (last error: %w)", what, ctx.Err(), last)
 		case <-time.After(retryInterval):
 		}
 	}
