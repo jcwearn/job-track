@@ -36,7 +36,9 @@ jobs:
         env:
           POSTGRES_USER: jobtrack
           POSTGRES_PASSWORD: jobtrack
-          POSTGRES_DB: jobtrack
+          # _test suffix on purpose: the store tests refuse to run against a
+          # database not named that way, because they truncate every table.
+          POSTGRES_DB: jobtrack_test
         ports:
           - 5433:5432
         options: >-
@@ -56,7 +58,7 @@ jobs:
 
       - name: Test
         env:
-          JOBTRACK_TEST_DATABASE_URL: postgres://jobtrack:jobtrack@localhost:5433/jobtrack?sslmode=disable
+          JOBTRACK_TEST_DATABASE_URL: postgres://jobtrack:jobtrack@localhost:5433/jobtrack_test?sslmode=disable
         run: go test -race ./...
 
       # The example config is data, and a typo in it is not something to
@@ -64,9 +66,13 @@ jobs:
       # unknown enum values, so applying it is the validation.
       - name: Example config applies cleanly
         env:
-          JOBTRACK_DATABASE_URL: postgres://jobtrack:jobtrack@localhost:5433/jobtrack?sslmode=disable
+          # Its own database, so the assertion below -- that a second apply
+          # creates nothing -- is not confounded by whatever the tests left.
+          PGPASSWORD: jobtrack
+          JOBTRACK_DATABASE_URL: postgres://jobtrack:jobtrack@localhost:5433/jobtrack_config?sslmode=disable
         run: |
           set -euo pipefail
+          createdb -h localhost -p 5433 -U jobtrack jobtrack_config
           go run ./cmd/job-track -migrate
           go run ./cmd/job-track -config config.example.json
           # Idempotent: a second run must create nothing.

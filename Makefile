@@ -1,6 +1,12 @@
 GOLANGCI_VERSION := $(shell cat .golangci-lint-version)
 IMAGE ?= ghcr.io/jcwearn/job-track
 LOCAL_DSN ?= postgres://jobtrack:jobtrack@localhost:5433/jobtrack?sslmode=disable
+
+# A SEPARATE database, on the same server. The store tests truncate every table
+# they touch, so pointing them at the development database means `make test-all`
+# silently deletes whatever `make dev` is serving -- which is exactly what
+# happened once before this existed.
+TEST_DSN ?= postgres://jobtrack:jobtrack@localhost:5433/jobtrack_test?sslmode=disable
 CONFIG ?= config.example.json
 
 # 8080 is a busy port on a development machine. Override both if something else
@@ -25,7 +31,10 @@ build: generate ## Build the binary into bin/
 db: ## Start the local Postgres and wait for it
 	docker compose up -d postgres
 	@until docker compose exec -T postgres pg_isready -U jobtrack >/dev/null 2>&1; do sleep 1; done
-	@echo "postgres ready on :5433"
+	@docker compose exec -T postgres psql -U jobtrack -tAc \
+		"SELECT 1 FROM pg_database WHERE datname='jobtrack_test'" | grep -q 1 || \
+		docker compose exec -T postgres createdb -U jobtrack jobtrack_test
+	@echo "postgres ready on :5433 (dev: jobtrack, tests: jobtrack_test)"
 
 .PHONY: db-down
 db-down: ## Stop the local Postgres (keeps the volume)
@@ -71,11 +80,11 @@ test: generate ## Run the unit tests with the race detector
 # real Postgres. `make test` skips them; this target is the one that does not.
 .PHONY: test-all
 test-all: generate db ## Run every test, including the ones needing Postgres
-	JOBTRACK_TEST_DATABASE_URL="$(LOCAL_DSN)" go test -race ./...
+	JOBTRACK_TEST_DATABASE_URL="$(TEST_DSN)" go test -race ./...
 
 .PHONY: cover
 cover: generate db ## Write and open a coverage report
-	JOBTRACK_TEST_DATABASE_URL="$(LOCAL_DSN)" go test -race -coverprofile=coverage.out ./...
+	JOBTRACK_TEST_DATABASE_URL="$(TEST_DSN)" go test -race -coverprofile=coverage.out ./...
 	go tool cover -html=coverage.out -o coverage.html
 	@echo "wrote coverage.html"
 

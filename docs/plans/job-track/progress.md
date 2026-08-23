@@ -38,9 +38,14 @@ Working on it:
 
 Gotchas:
 
-- The store tests share one database and truncate between tests, so two
-  concurrent `go test` runs against the same DSN fail in ways that do not
-  reproduce. No `t.Parallel()` in that package.
+- The store tests truncate every table before each test. They run against
+  `jobtrack_test`, separate from the `jobtrack` database `make dev` serves, and
+  refuse to start against a database not named `*_test`. That guard exists
+  because it went wrong once: a test run deleted a real backlog and left the
+  example fixtures behind.
+- They still share that one test database, so two concurrent `go test` runs
+  against the same DSN fail in ways that do not reproduce. No `t.Parallel()` in
+  that package.
 - `settings` is deliberately not truncated between tests — one row, created by
   the migration. It is reset to defaults instead.
 - The committed `*_templ.go` files are what let the Dockerfile skip a codegen

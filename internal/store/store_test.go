@@ -35,6 +35,7 @@ func testStore(t *testing.T) *store.Store {
 	if dsn == "" {
 		t.Skip("set JOBTRACK_TEST_DATABASE_URL to run store tests (see compose.yaml)")
 	}
+	mustBeATestDatabase(t, dsn)
 
 	ctx := t.Context()
 	if err := store.Migrate(ctx, dsn); err != nil {
@@ -651,6 +652,7 @@ func TestConnectIsPromptWhenTheDatabaseIsUp(t *testing.T) {
 	if dsn == "" {
 		t.Skip("set JOBTRACK_TEST_DATABASE_URL to run store tests (see compose.yaml)")
 	}
+	mustBeATestDatabase(t, dsn)
 
 	start := time.Now()
 	s, err := store.New(t.Context(), dsn)

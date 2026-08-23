@@ -66,6 +66,11 @@ only), `make test` (unit tests), `make test-all` (also the store tests, which
 need a real Postgres because everything worth testing in that package is the
 SQL).
 
+> The store tests truncate every table before each test, so they run against a
+> separate `jobtrack_test` database that `make db` creates alongside the
+> development one. They refuse to run against a database whose name does not
+> end in `_test` — otherwise a test run deletes whatever you were working on.
+
 ### Your setup in a file
 
 Copy the example, fill it in, and apply it:
