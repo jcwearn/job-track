@@ -361,7 +361,7 @@ var (
 
 // parseBand reads a compensation range. Both halves are nil when nothing is
 // stated, which is the common case and must stay distinct from zero.
-func parseBand(s string) (*int, *int) {
+func parseBand(s string) (low, high *int) {
 	if mt := reBand.FindStringSubmatch(s); mt != nil {
 		lo, okLo := money(mt[1], mt[2])
 		hi, okHi := money(mt[3], mt[4])
@@ -416,10 +416,10 @@ var (
 // Hybrid is checked before remote because "hybrid remote" is a real phrasing
 // and means hybrid; onsite is checked last because a remote listing often
 // mentions an office.
-func parseLocation(s string) (track.WorkMode, string) {
+func parseLocation(s string) (mode track.WorkMode, city string) {
 	s = strings.TrimSpace(s)
 
-	mode := track.ModeUnknown
+	mode = track.ModeUnknown
 	switch {
 	case reHybrid.MatchString(s):
 		mode = track.ModeHybrid
@@ -429,7 +429,6 @@ func parseLocation(s string) (track.WorkMode, string) {
 		mode = track.ModeOnsite
 	}
 
-	city := ""
 	if mt := reCity.FindStringSubmatch(s); mt != nil {
 		city = mt[0]
 	} else if mt := reArea.FindStringSubmatch(s); mt != nil {

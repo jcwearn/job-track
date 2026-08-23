@@ -3,6 +3,7 @@ package ingest_test
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/jcwearn/job-track/internal/ingest"
@@ -47,10 +48,10 @@ func TestClassify(t *testing.T) {
 func TestParseTakesPlainTextOnly(t *testing.T) {
 	m := parseFixture(t, "job-board-match.eml")
 
-	if !contains(m.Text, "Salary: $215,000 - $245,000 a year") {
+	if !strings.Contains(m.Text, "Salary: $215,000 - $245,000 a year") {
 		t.Error("plain body missing")
 	}
-	if contains(m.Text, "<html>") || contains(m.Text, "<table>") {
+	if strings.Contains(m.Text, "<html>") || strings.Contains(m.Text, "<table>") {
 		t.Error("HTML alternative leaked into the parsed body")
 	}
 	if m.Subject != "Lead Software Engineer, Backend @ Vertex" {
@@ -68,10 +69,10 @@ func TestParseTakesPlainTextOnly(t *testing.T) {
 // body reads as gibberish and nothing matches.
 func TestParseDecodesQuotedPrintable(t *testing.T) {
 	m := parseFixture(t, "recruiter.eml")
-	if !contains(m.Text, "product surfaces customers use") {
+	if !strings.Contains(m.Text, "product surfaces customers use") {
 		t.Errorf("soft-wrapped line was not rejoined:\n%s", m.Text)
 	}
-	if contains(m.Text, "=\n") {
+	if strings.Contains(m.Text, "=\n") {
 		t.Error("quoted-printable escapes survived decoding")
 	}
 }
@@ -144,7 +145,7 @@ func TestExtractDigestYieldsEveryListing(t *testing.T) {
 func TestDigestIgnoresBadgeLines(t *testing.T) {
 	for _, c := range ingest.Extract(parseFixture(t, "digest.eml")) {
 		for _, bad := range []string{"company alum", "actively hiring", "connection"} {
-			if contains(c.Lead.Company, bad) || contains(c.Lead.Title, bad) || contains(c.Lead.City, bad) {
+			if strings.Contains(c.Lead.Company, bad) || strings.Contains(c.Lead.Title, bad) || strings.Contains(c.Lead.City, bad) {
 				t.Errorf("badge text leaked into a field: %+v", c.Lead)
 			}
 		}
@@ -190,7 +191,7 @@ func TestExtractRecruiter(t *testing.T) {
 		t.Errorf("contact = %+v", c)
 	}
 	// "Re:" is not part of a role title.
-	if contains(l.Title, "Re:") {
+	if strings.Contains(l.Title, "Re:") {
 		t.Errorf("subject prefix survived: %q", l.Title)
 	}
 }
@@ -201,18 +202,4 @@ func TestMarketingYieldsNothing(t *testing.T) {
 			t.Errorf("%s produced %d candidates, want 0: %+v", name, len(got), got)
 		}
 	}
-}
-
-func contains(haystack, needle string) bool {
-	return len(needle) > 0 && len(haystack) >= len(needle) &&
-		(haystack == needle || indexOf(haystack, needle) >= 0)
-}
-
-func indexOf(h, n string) int {
-	for i := 0; i+len(n) <= len(h); i++ {
-		if h[i:i+len(n)] == n {
-			return i
-		}
-	}
-	return -1
 }

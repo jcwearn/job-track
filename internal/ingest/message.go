@@ -13,6 +13,7 @@
 package ingest
 
 import (
+	"errors"
 	"fmt"
 	"io"
 	"mime"
@@ -126,7 +127,7 @@ func plainText(contentType, encoding string, body io.Reader) (string, error) {
 	mr := multipart.NewReader(body, boundary)
 	for {
 		part, err := mr.NextPart()
-		if err == io.EOF {
+		if errors.Is(err, io.EOF) {
 			return "", nil
 		}
 		if err != nil {
