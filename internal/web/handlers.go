@@ -2,12 +2,14 @@ package web
 
 import (
 	"errors"
+	"fmt"
 	"net/http"
 	"strconv"
 	"strings"
 	"time"
 
 	"github.com/a-h/templ"
+	"github.com/jcwearn/job-track/internal/score"
 	"github.com/jcwearn/job-track/internal/store"
 	"github.com/jcwearn/job-track/internal/track"
 	"github.com/jcwearn/job-track/internal/ui"
@@ -304,6 +306,7 @@ func (s *Server) handleSettings(w http.ResponseWriter, r *http.Request) {
 		Page:     s.page("Criteria", "settings"),
 		Criteria: c,
 		Saved:    r.URL.Query().Get("saved") == "1",
+		Regraded: r.URL.Query().Get("regraded"),
 	}))
 }
 
@@ -323,14 +326,36 @@ func (s *Server) handleSettingsSave(w http.ResponseWriter, r *http.Request) {
 		ExcludeDistantOnsite: r.PostFormValue("exclude_distant_onsite") == "1",
 		ExcludeTitles:        splitStack(r.PostFormValue("exclude_titles")),
 		PreferredStack:       splitStack(r.PostFormValue("preferred_stack")),
+		PreferredCompanies:   splitStack(r.PostFormValue("preferred_companies")),
 	}
 
 	if _, err := s.store.SaveCriteria(r.Context(), c); err != nil {
 		s.fail(w, r, err)
 		return
 	}
+
+	// Regrade immediately. Criteria that change without the board changing
+	// leave every grade computed under a rubric nobody uses any more, which is
+	// worse than no grade: it is a wrong answer wearing the right badge.
+	n, err := score.RescoreAll(r.Context(), s.store)
+	if err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	s.log.Info("criteria saved", "leads_regraded", n)
+
 	// Redirect rather than re-render, so a refresh does not resubmit.
-	http.Redirect(w, r, "/settings?saved=1", http.StatusSeeOther)
+	http.Redirect(w, r, fmt.Sprintf("/settings?saved=1&regraded=%d", n), http.StatusSeeOther)
+}
+
+func (s *Server) handleRescore(w http.ResponseWriter, r *http.Request) {
+	n, err := score.RescoreAll(r.Context(), s.store)
+	if err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	w.Header().Set("HX-Redirect", fmt.Sprintf("/settings?saved=1&regraded=%d", n))
+	w.WriteHeader(http.StatusNoContent)
 }
 
 // ---- tasks ----

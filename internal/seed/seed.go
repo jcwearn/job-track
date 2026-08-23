@@ -54,6 +54,7 @@ type Criteria struct {
 	ExcludeDistantOnsite bool     `json:"exclude_distant_onsite,omitempty"`
 	ExcludeTitles        []string `json:"exclude_titles,omitempty"`
 	PreferredStack       []string `json:"preferred_stack,omitempty"`
+	PreferredCompanies   []string `json:"preferred_companies,omitempty"`
 }
 
 // Lead is one seeded opportunity. Dates are plain YYYY-MM-DD; nothing in a
@@ -275,5 +276,6 @@ func (c Criteria) toCriteria() track.Criteria {
 		ExcludeDistantOnsite: c.ExcludeDistantOnsite,
 		ExcludeTitles:        c.ExcludeTitles,
 		PreferredStack:       c.PreferredStack,
+		PreferredCompanies:   c.PreferredCompanies,
 	}
 }
