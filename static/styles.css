@@ -143,6 +143,7 @@ h2 { font-size: 1rem; margin: 0 0 0.6rem; letter-spacing: -0.01em; }
   gap: 0.75rem;
   align-items: start;
   overflow-x: auto;
+  overscroll-behavior-x: contain;
   padding-bottom: 0.75rem;
 }
 
@@ -250,8 +251,20 @@ h2 { font-size: 1rem; margin: 0 0 0.6rem; letter-spacing: -0.01em; }
 
 /* ---- panels + layout ---- */
 
-.panels { display: grid; grid-template-columns: 1fr 320px; gap: 1.25rem; align-items: start; }
-@media (max-width: 900px) { .panels { grid-template-columns: 1fr; } }
+.panels { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 1.25rem; align-items: start; }
+@media (max-width: 900px) { .panels { grid-template-columns: minmax(0, 1fr); } }
+
+/* Grid items default to min-width:auto, which means they refuse to shrink
+ * below their content's intrinsic width. The board is seven 240px columns, so
+ * that floor is around 1750px -- wider than most screens -- and without this
+ * the 1fr track grew to match, pushing the task panel off-screen and taking
+ * the whole page with it. A sticky header only sticks vertically, so it slid
+ * away sideways too.
+ *
+ * minmax(0, 1fr) on the track and min-width:0 here both say the same thing:
+ * the column may be narrower than what is in it. That is what lets the board's
+ * own overflow-x actually engage. */
+.panels > * { min-width: 0; }
 
 .panel {
   background: var(--surface);
@@ -398,7 +411,13 @@ dl.facts dd { margin: 0; }
 .reasons li { padding: 0.15rem 0 0.15rem 0.9rem; position: relative; }
 .reasons li::before { content: "·"; position: absolute; left: 0.25rem; color: var(--text-faint); }
 
-.notes { white-space: pre-wrap; font-size: 0.88rem; }
+/* Notes and links are pasted out of recruiter mail, and job-board tracking
+ * URLs run to several hundred unbroken characters. Without a break rule one of
+ * those sets the width of the whole column. */
+.notes { white-space: pre-wrap; font-size: 0.88rem; overflow-wrap: anywhere; }
+dl.facts dd { overflow-wrap: anywhere; }
+.timeline .body { overflow-wrap: anywhere; }
+.card .company, .card .role { overflow-wrap: anywhere; }
 
 .flash {
   padding: 0.5rem 0.75rem;
