@@ -17,7 +17,7 @@ const leadColumns = `
 	l.id, l.company, l.title, l.status, l.work_mode, l.city,
 	l.comp_min, l.comp_max, l.tech_stack, l.source, l.source_detail,
 	l.url, l.notes, l.grade, l.grade_reasons, l.contact_id,
-	l.received_at, l.created_at, l.updated_at,
+	l.external_id, l.needs_review, l.received_at, l.created_at, l.updated_at,
 	c.id, c.name, c.email, c.org, c.role_title, c.phone,
 	c.linkedin_url, c.is_agency, c.notes`
 
@@ -30,6 +30,7 @@ func scanLead(row pgx.Row) (track.Lead, error) {
 		compMin    *int32
 		compMax    *int32
 		contactID  *string
+		externalID *string
 		receivedAt *time.Time
 
 		cID       *string
@@ -47,7 +48,7 @@ func scanLead(row pgx.Row) (track.Lead, error) {
 		&l.ID, &l.Company, &l.Title, &l.Status, &l.WorkMode, &l.City,
 		&compMin, &compMax, &l.TechStack, &l.Source, &l.SourceDetail,
 		&l.URL, &l.Notes, &l.Grade, &l.GradeReasons, &contactID,
-		&receivedAt, &l.CreatedAt, &l.UpdatedAt,
+		&externalID, &l.NeedsReview, &receivedAt, &l.CreatedAt, &l.UpdatedAt,
 		&cID, &cName, &cEmail, &cOrg, &cRole, &cPhone,
 		&cLinkedIn, &cAgency, &cNotes,
 	)
@@ -66,6 +67,7 @@ func scanLead(row pgx.Row) (track.Lead, error) {
 		l.CompMax = &v
 	}
 	l.ContactID = contactID
+	l.ExternalID = externalID
 	l.ReceivedAt = receivedAt
 
 	if cID != nil {
@@ -90,8 +92,8 @@ func (s *Store) CreateLead(ctx context.Context, l track.Lead) (track.Lead, error
 	const q = `
 		INSERT INTO lead (company, title, status, work_mode, city, comp_min, comp_max,
 		                  tech_stack, source, source_detail, url, notes, grade,
-		                  grade_reasons, contact_id, received_at)
-		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16)
+		                  grade_reasons, contact_id, received_at, external_id, needs_review)
+		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18)
 		RETURNING id`
 
 	l.Status = defaultStatus(l.Status)
@@ -102,7 +104,7 @@ func (s *Store) CreateLead(ctx context.Context, l track.Lead) (track.Lead, error
 	err := s.pool.QueryRow(ctx, q,
 		l.Company, l.Title, l.Status, l.WorkMode, l.City, l.CompMin, l.CompMax,
 		nonNilSlice(l.TechStack), l.Source, l.SourceDetail, l.URL, l.Notes, l.Grade,
-		nonNilSlice(l.GradeReasons), l.ContactID, l.ReceivedAt,
+		nonNilSlice(l.GradeReasons), l.ContactID, l.ReceivedAt, l.ExternalID, l.NeedsReview,
 	).Scan(&id)
 	if err != nil {
 		return track.Lead{}, wrapErr(err)
@@ -127,7 +129,7 @@ func (s *Store) UpdateLead(ctx context.Context, l track.Lead) (track.Lead, error
 			comp_min = $7, comp_max = $8, tech_stack = $9, source = $10,
 			source_detail = $11, url = $12, notes = $13, grade = $14,
 			grade_reasons = $15, contact_id = $16, received_at = $17,
-			updated_at = now()
+			external_id = $18, needs_review = $19, updated_at = now()
 		WHERE id = $1
 		RETURNING id`
 
@@ -139,7 +141,7 @@ func (s *Store) UpdateLead(ctx context.Context, l track.Lead) (track.Lead, error
 	err := s.pool.QueryRow(ctx, q,
 		l.ID, l.Company, l.Title, l.Status, l.WorkMode, l.City, l.CompMin, l.CompMax,
 		nonNilSlice(l.TechStack), l.Source, l.SourceDetail, l.URL, l.Notes, l.Grade,
-		nonNilSlice(l.GradeReasons), l.ContactID, l.ReceivedAt,
+		nonNilSlice(l.GradeReasons), l.ContactID, l.ReceivedAt, l.ExternalID, l.NeedsReview,
 	).Scan(&id)
 	if err != nil {
 		return track.Lead{}, wrapErr(err)
@@ -353,4 +355,11 @@ func (s *Store) FindLead(ctx context.Context, company, title string) (track.Lead
 		`SELECT`+leadColumns+leadFrom+
 			` WHERE lower(l.company) = lower($1) AND lower(l.title) = lower($2)`,
 		company, title))
+}
+
+// FindLeadByExternalID looks a lead up by the sending platform's own posting
+// identifier.
+func (s *Store) FindLeadByExternalID(ctx context.Context, externalID string) (track.Lead, error) {
+	return scanLead(s.pool.QueryRow(ctx,
+		`SELECT`+leadColumns+leadFrom+` WHERE l.external_id = $1`, externalID))
 }

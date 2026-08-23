@@ -46,12 +46,14 @@ func truncate(ctx context.Context, dsn string) error {
 	}
 	defer func() { _ = conn.Close(ctx) }()
 
-	// CASCADE covers activity and task; contact is listed because a lead's
-	// contact_id is ON DELETE SET NULL rather than a cascade. `settings` is
+	// CASCADE covers activity, task and lead_message; contact and
+	// email_message are listed because neither is reached from lead -- a
+	// lead's contact_id is ON DELETE SET NULL, and email_message owns the
+	// other side of the join. `settings` is
 	// deliberately NOT truncated -- it holds exactly one row, created by the
 	// migration, and removing it would break every later test rather than
 	// isolate anything.
-	if _, err := conn.Exec(ctx, `TRUNCATE lead, contact RESTART IDENTITY CASCADE`); err != nil {
+	if _, err := conn.Exec(ctx, `TRUNCATE lead, contact, email_message RESTART IDENTITY CASCADE`); err != nil {
 		return err
 	}
 	_, err = conn.Exec(ctx, `

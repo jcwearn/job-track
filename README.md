@@ -107,7 +107,32 @@ deployments that mount the file instead of passing a flag.
 | `JOBTRACK_CONFIG_FILE` | — | Apply this config file and exit. Same as `-config`. |
 
 Flags: `-migrate` applies migrations and exits; `-config <file>` applies a
-config file and exits.
+config file and exits; `-ingest <file>` reads recruiter mail and exits.
+
+### Reading a mailbox
+
+`-ingest` takes a `.eml` file — either a single message, or a wrapper carrying
+many as attachments, which is what forwarding a selection out of a mail client
+produces.
+
+```bash
+make db
+JOBTRACK_DATABASE_URL=... job-track -ingest mail.eml
+```
+
+It reads four shapes: job-board match emails, saved-search digests (**one
+message, many listings**), platform InMail, and ordinary mail from a person.
+Marketing and connection invitations are recognised and skipped.
+
+Running it twice is a no-op — messages are keyed on their RFC-822 Message-ID.
+Leads are matched on the sending platform's own posting identifier first, then
+on company and title; a message that names a company but no role attaches to
+what is already tracked there rather than opening a second lead. Messages are
+read oldest first, so a follow-up lands on the lead its own earlier message
+created.
+
+A lead whose company had to be guessed is flagged `needs_review` rather than
+presented as fact.
 
 ## Deploying
 
