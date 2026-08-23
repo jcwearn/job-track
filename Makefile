@@ -108,6 +108,30 @@ fmt: ## Rewrite formatting in place
 	go tool templ fmt .
 	golangci-lint fmt
 
+# Guards against committing anything from a real search into a public repo.
+#
+# The list of terms lives in private/denylist.txt, which is gitignored, because
+# a denylist of the things you must not publish is itself a list of those
+# things. One term per line; blank lines and # comments ignored.
+#
+# This exists because it went wrong: doc comments illustrating the parser's
+# message shapes used the real companies they were derived from, and the check
+# that would have caught it was chained onto the commit with && rather than
+# gating it.
+.PHONY: scrub-check
+scrub-check: ## Fail if any tracked file matches private/denylist.txt
+	@if [ ! -f private/denylist.txt ]; then \
+		echo "no private/denylist.txt — nothing to check against"; exit 0; fi
+	@terms=$$(grep -vE '^\s*(#|$$)' private/denylist.txt | paste -sd'|' -); \
+	hits=0; \
+	for f in $$(git ls-files | grep -v '^static/vendor/'); do \
+		if grep -inE "$$terms" "$$f" >/dev/null 2>&1; then \
+			echo "LEAK $$f"; grep -inE "$$terms" "$$f" | head -3 | sed 's/^/     /'; hits=1; \
+		fi; \
+	done; \
+	if [ $$hits -eq 1 ]; then echo; echo "tracked files match the denylist — do not commit"; exit 1; fi; \
+	echo "clean — no tracked file matches the denylist"
+
 .PHONY: tidy
 tidy: ## Tidy go.mod and go.sum
 	go mod tidy

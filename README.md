@@ -66,6 +66,10 @@ only), `make test` (unit tests), `make test-all` (also the store tests, which
 need a real Postgres because everything worth testing in that package is the
 SQL).
 
+If you keep a real config alongside this checkout, `make scrub-check` fails if
+any tracked file matches `private/denylist.txt` — a gitignored list of terms
+that must not reach a public repository. Run it before committing.
+
 > The store tests truncate every table before each test, so they run against a
 > separate `jobtrack_test` database that `make db` creates alongside the
 > development one. They refuse to run against a database whose name does not
