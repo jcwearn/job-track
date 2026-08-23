@@ -5,7 +5,7 @@
 | Phase | Status | Updated | Notes |
 |-------|--------|---------|-------|
 | 1. Core tracker | Complete | 2026-08-23 | Board, leads, timeline, tasks, criteria, config importer |
-| 2. Gmail ingestion | Not Started | — | Needs a Google Cloud project and an OAuth client first |
+| 2. Gmail ingestion | In Progress | 2026-08-23 | Parser, dedupe and `-ingest` done and proven on a real corpus. The Gmail fetch itself needs an OAuth client. |
 | 3. Scoring | Not Started | — | Reads `track.Criteria`; the domain helpers are already written and tested |
 | 4. Draft-and-approve | Not Started | — | — |
 
@@ -51,4 +51,25 @@ Gotchas:
 - The committed `*_templ.go` files are what let the Dockerfile skip a codegen
   stage. `codegen.yml` fails the build if they go stale.
 
-**Phase 2 starts** with a Google Cloud project and an OAuth desktop client.
+**Phase 2, what is done:** `internal/ingest` parses mail and writes leads.
+Four shapes are read — job-board match, saved-search digest, platform InMail,
+mail from a person — and marketing is recognised and skipped. `-ingest <file>`
+runs it against an exported `.eml`.
+
+Proven against a real 31-message corpus: 31 messages, 58 leads, 8 matched
+against leads already tracked, 5 recognised as not jobs. Re-running is a
+complete no-op.
+
+**Phase 2, what remains:** the Gmail fetch. It is a thin layer -- list by label
+with a historyId watermark, hand each message to `ingest.Ingester.One` -- and
+it is blocked on a Google Cloud project and an OAuth desktop client, which only
+Jackson can create. Everything downstream of the fetch already works.
+
+Two things worth knowing about the parser:
+
+- Digests are the high-value case and the one most easily got wrong: one email
+  carries six unrelated listings. Each block is read *backwards* from its
+  "View job:" link, because the first block also carries the alert's own header.
+- Messages are ingested oldest first. Order is load-bearing: a follow-up naming
+  a company but no role matches against leads that already exist, so it has to
+  be read after the message that created them.

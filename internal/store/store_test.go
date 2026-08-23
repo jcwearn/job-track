@@ -780,3 +780,134 @@ func TestApplyConfigIsIdempotent(t *testing.T) {
 		t.Fatalf("re-apply did not account for everything: %+v vs %+v", second, first)
 	}
 }
+
+// Reading a mailbox twice must cost nothing the second time, which is what the
+// unique Message-ID and the boolean from RecordMessage are for.
+func TestRecordMessageIsIdempotent(t *testing.T) {
+	s := testStore(t)
+	ctx := t.Context()
+
+	m := store.EmailMessage{
+		MessageID: "abc@example.com",
+		FromName:  "Dana Okafor",
+		FromEmail: "dana@northwind.example",
+		Subject:   "Senior Software Engineer at Northwind",
+		Kind:      "recruiter",
+	}
+
+	first, fresh, err := s.RecordMessage(ctx, m)
+	if err != nil || !fresh {
+		t.Fatalf("first RecordMessage: fresh=%v err=%v", fresh, err)
+	}
+	second, fresh, err := s.RecordMessage(ctx, m)
+	if err != nil {
+		t.Fatalf("second RecordMessage: %v", err)
+	}
+	if fresh {
+		t.Error("a message already read reported itself as new")
+	}
+	if second.ID != first.ID {
+		t.Error("the second call returned a different row")
+	}
+	if second.Subject != m.Subject {
+		t.Errorf("the existing row came back empty: %+v", second)
+	}
+}
+
+// A posting reaches you through several digests, and the wording drifts. The
+// platform's own identifier is what holds those together.
+func TestMatchLeadPrefersExternalID(t *testing.T) {
+	s := testStore(t)
+	ctx := t.Context()
+
+	ext := "linkedin:4455562758"
+	created, err := s.CreateLead(ctx, track.Lead{
+		Company: "Skyline", Title: "Senior Systems Engineer", ExternalID: &ext,
+	})
+	if err != nil {
+		t.Fatalf("CreateLead: %v", err)
+	}
+
+	// Same posting, title worded differently in a later digest.
+	got, err := s.MatchLead(ctx, &ext, "Skyline", "Sr. Systems Engineer")
+	if err != nil {
+		t.Fatalf("MatchLead: %v", err)
+	}
+	if got.ID != created.ID {
+		t.Error("the external id did not match an existing lead")
+	}
+
+	// No external id: fall back to company and title.
+	got, err = s.MatchLead(ctx, nil, "skyline", "SENIOR SYSTEMS ENGINEER")
+	if err != nil {
+		t.Fatalf("MatchLead by name: %v", err)
+	}
+	if got.ID != created.ID {
+		t.Error("the company and title fallback did not match")
+	}
+
+	// Neither: genuinely new.
+	if _, err := s.MatchLead(ctx, nil, "Palette", "Staff Engineer"); !errors.Is(err, store.ErrNotFound) {
+		t.Errorf("an unknown lead matched something: %v", err)
+	}
+}
+
+func TestLinkMessageIsIdempotent(t *testing.T) {
+	s := testStore(t)
+	ctx := t.Context()
+
+	l, _ := s.CreateLead(ctx, track.Lead{Company: "Northwind"})
+	m, _, err := s.RecordMessage(ctx, store.EmailMessage{MessageID: "link@example.com"})
+	if err != nil {
+		t.Fatalf("RecordMessage: %v", err)
+	}
+
+	for range 2 {
+		if err := s.LinkMessage(ctx, l.ID, m.ID); err != nil {
+			t.Fatalf("LinkMessage: %v", err)
+		}
+	}
+
+	msgs, err := s.MessagesForLead(ctx, l.ID)
+	if err != nil {
+		t.Fatalf("MessagesForLead: %v", err)
+	}
+	if len(msgs) != 1 {
+		t.Fatalf("got %d links, want 1", len(msgs))
+	}
+}
+
+// A follow-up that names a company but no role belongs on the lead that
+// already exists there, not on a second one. This is what stops a recruiter's
+// three-message sequence becoming three leads.
+func TestMatchLeadFallsBackToCompanyWhenUntitled(t *testing.T) {
+	s := testStore(t)
+	ctx := t.Context()
+
+	created, err := s.CreateLead(ctx, track.Lead{
+		Company: "Northwind", Title: "Senior Engineer, Email Channel",
+	})
+	if err != nil {
+		t.Fatalf("CreateLead: %v", err)
+	}
+
+	// Untitled, and differently cased -- a domain-derived company name.
+	got, err := s.MatchLead(ctx, nil, "northwind", "")
+	if err != nil {
+		t.Fatalf("MatchLead: %v", err)
+	}
+	if got.ID != created.ID {
+		t.Error("an untitled message did not match the company's existing lead")
+	}
+
+	// A message that DOES name a different role is a different lead, and must
+	// not be swallowed by this fallback.
+	if _, err := s.MatchLead(ctx, nil, "Northwind", "Staff Platform Engineer"); !errors.Is(err, store.ErrNotFound) {
+		t.Errorf("a distinct role matched an existing lead: %v", err)
+	}
+
+	// And an untitled message for a company with nothing tracked is new.
+	if _, err := s.MatchLead(ctx, nil, "Palette", ""); !errors.Is(err, store.ErrNotFound) {
+		t.Errorf("an untitled message for an unknown company matched: %v", err)
+	}
+}

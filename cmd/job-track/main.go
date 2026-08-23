@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/jcwearn/job-track/internal/config"
+	"github.com/jcwearn/job-track/internal/ingest"
 	"github.com/jcwearn/job-track/internal/seed"
 	"github.com/jcwearn/job-track/internal/store"
 	"github.com/jcwearn/job-track/internal/web"
@@ -26,6 +27,7 @@ func main() {
 	// stops working silently the first time replicas goes to 2.
 	migrateOnly := flag.Bool("migrate", false, "apply migrations and exit")
 	configFile := flag.String("config", "", "apply a config file (criteria, leads, tasks) and exit")
+	mboxFile := flag.String("ingest", "", "read a .eml or .mbox file of recruiter mail and exit")
 	seedFile := flag.String("seed", "", "deprecated alias for -config")
 	flag.Parse()
 
@@ -33,7 +35,7 @@ func main() {
 	// the file rather than pass a flag.
 	path := firstNonEmpty(*configFile, *seedFile, os.Getenv("JOBTRACK_CONFIG_FILE"))
 
-	if err := run(*migrateOnly, path); err != nil {
+	if err := run(*migrateOnly, path, *mboxFile); err != nil {
 		slog.Error("fatal", "error", err)
 		os.Exit(1)
 	}
@@ -48,7 +50,7 @@ func firstNonEmpty(vals ...string) string {
 	return ""
 }
 
-func run(migrateOnly bool, configFile string) error {
+func run(migrateOnly bool, configFile, mboxFile string) error {
 	cfg, err := config.Load()
 	if err != nil {
 		return err
@@ -86,6 +88,21 @@ func run(migrateOnly bool, configFile string) error {
 		return err
 	}
 	defer db.Close()
+
+	if mboxFile != "" {
+		res, err := ingest.File(ctx, db, mboxFile, log)
+		if err != nil {
+			return err
+		}
+		log.Info("ingest complete",
+			"file", mboxFile,
+			"messages_read", res.MessagesRead,
+			"messages_skipped", res.MessagesSkipped,
+			"leads_created", res.LeadsCreated,
+			"leads_matched", res.LeadsMatched,
+			"not_jobs", res.NotJobs)
+		return nil
+	}
 
 	if configFile != "" {
 		res, err := seed.Apply(ctx, db, configFile, log)

@@ -183,10 +183,15 @@ type Lead struct {
 	// triage on, and the UI shows both.
 	Grade        string
 	GradeReasons []string
-	ContactID    *string
-	ReceivedAt   *time.Time
-	CreatedAt    time.Time
-	UpdatedAt    time.Time
+	// ExternalID is the sending platform's own identifier for a posting, when
+	// it gives one.
+	ExternalID *string
+	// NeedsReview marks a lead whose company was guessed during ingestion.
+	NeedsReview bool
+	ContactID   *string
+	ReceivedAt  *time.Time
+	CreatedAt   time.Time
+	UpdatedAt   time.Time
 
 	// Contact is populated by the store's list and get queries; it is not a
 	// column.
